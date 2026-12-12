@@ -60,7 +60,7 @@ final class HistoryStore {
     let result = sqlite3_open_v2(path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
     guard result == SQLITE_OK, let handle else {
       sqlite3_close(handle)
-      throw StandError("완료 내역을 열 수 없습니다.")
+      throw StandError(AppLanguage.current("Couldn’t open reservation history."))
     }
     database = handle
     sqlite3_busy_timeout(handle, 1000)
@@ -78,7 +78,9 @@ final class HistoryStore {
   deinit { sqlite3_close(database) }
 
   private var failure: StandError {
-    StandError("완료 내역 저장소 오류: \(String(cString: sqlite3_errmsg(database)))")
+    StandError(
+      AppLanguage.current("History database error: \(String(cString: sqlite3_errmsg(database)))")
+    )
   }
 
   private func execute(_ sql: String) throws {

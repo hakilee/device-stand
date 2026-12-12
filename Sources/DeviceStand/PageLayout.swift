@@ -22,17 +22,25 @@ struct PageHeading<Actions: View>: View {
   @ViewBuilder let actions: Actions
 
   var body: some View {
-    HStack(spacing: StandDesign.Space.field) {
-      VStack(alignment: .leading, spacing: StandDesign.Space.tight) {
-        Text(title).standHeading(.h1, font: StandDesign.TypeStyle.title)
-        Text(subtitle)
-          .font(StandDesign.TypeStyle.note)
-          .monospacedDigit()
-          .foregroundStyle(StandDesign.muted)
-          .fixedSize(horizontal: false, vertical: true)
+    let heading = VStack(alignment: .leading, spacing: StandDesign.Space.tight) {
+      Text(title).standHeading(.h1, font: StandDesign.TypeStyle.title)
+      Text(subtitle)
+        .font(StandDesign.TypeStyle.note)
+        .monospacedDigit()
+        .foregroundStyle(StandDesign.muted)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    let controls = HStack(spacing: StandDesign.Space.related) { actions }.fixedSize()
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: StandDesign.Space.field) {
+        heading.frame(maxWidth: .infinity, alignment: .leading)
+        controls
+      }
+      VStack(alignment: .leading, spacing: StandDesign.Space.related) {
+        heading
+        controls
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      HStack(spacing: StandDesign.Space.related) { actions }.fixedSize()
     }
     .frame(minHeight: StandDesign.Layout.heading)
     .navigationTitle(title)
@@ -160,11 +168,13 @@ struct RowLabel: View {
         Text(title)
           .font(StandDesign.TypeStyle.label)
           .minimumScaleFactor(0.95)
+          .lineLimit(1)
         Text(confirmation ?? detail)
           .font(StandDesign.TypeStyle.note)
           .foregroundStyle(confirmation == nil ? detailColor : StandDesign.available)
+          .lineLimit(2)
+          .fixedSize(horizontal: false, vertical: true)
       }
-      .lineLimit(1)
       .truncationMode(.middle)
     }
     .frame(maxWidth: .infinity, alignment: .leading)

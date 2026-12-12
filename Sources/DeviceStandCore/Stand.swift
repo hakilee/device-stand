@@ -144,7 +144,7 @@ package enum Stand {
       if !board.inventory.devices.contains(where: {
         $0.platform == platform && ($0.id == id || ($0.platform == .android && $0.name == id))
       }) {
-        failure = "생성한 기기가 목록에 아직 표시되지 않습니다."
+        failure = AppLanguage.current("The new device isn’t listed yet.")
       }
     } catch {
       failure = error.localizedDescription
@@ -153,7 +153,9 @@ package enum Stand {
     if let failure {
       if board.creationFailures == nil { board.creationFailures = [:] }
       board.creationFailures?[platform.rawValue] = CreationFailure(
-        message: "\(platform.title) 기기 준비 실패 · 60초간 재시도 보류: \(failure)",
+        message: AppLanguage.current(
+          "Couldn’t prepare a device for \(platform.title). Retrying in 60 seconds: \(failure)"
+        ),
         retryAt: Date().addingTimeInterval(60)
       )
     } else {
@@ -173,29 +175,38 @@ package enum Stand {
     let owner = order.owner.trimmingCharacters(in: .whitespacesAndNewlines)
     guard (1...80).contains(owner.count), owner.rangeOfCharacter(from: .controlCharacters) == nil
     else {
-      throw StandError("작업 이름은 줄 바꿈 없이 1~80자로 입력하세요.")
+      throw StandError(
+        AppLanguage.current("Use 1–80 characters for the task name, with no line breaks.")
+      )
     }
     guard (0...86400).contains(order.wait), Order.durationRange.contains(order.duration) else {
-      throw StandError("대기는 0~86400초, 예약은 1~86400초로 설정하세요.")
+      throw StandError(
+        AppLanguage.current("Wait time must be 0–86400 seconds and duration 1–86400 seconds.")
+      )
     }
     let immediate = order.wait == 0 || order.source == .app
     return try transaction(immediate || order.device != nil ? .force : .enqueue) { board, now in
       let choices = board.inventory.devices.filter { $0.platform == order.platform }
       if choices.isEmpty && board.inventory.cannotProvision(order.platform) {
         throw StandError(
-          (["\(order.platform.title) 기기를 확인할 수 없습니다."] + board.warnings).joined(separator: " ")
+          ([AppLanguage.current("Couldn’t check \(order.platform.title) devices.")] + board.warnings)
+            .joined(separator: " ")
         )
       }
       var target: String?
       if let device = order.device {
         let matches = choices.filter { $0.id == device || $0.name == device || $0.key == device }
         guard matches.count == 1, let match = matches.first else {
-          throw StandError("기기가 없거나 이름이 중복됩니다. devicestand status에서 ID를 확인하세요.")
+          throw StandError(
+            AppLanguage.current(
+              "Device missing or name not unique. Check the ID with devicestand status."
+            )
+          )
         }
         target = match.key
       }
       guard let client = try Client.lookup(getpid()) else {
-        throw StandError("요청 프로세스를 확인할 수 없습니다.")
+        throw StandError(AppLanguage.current("Couldn’t identify the requesting process."))
       }
       let id = Request.digest(order.token)
       board.requests.append(
@@ -218,7 +229,10 @@ package enum Stand {
       }
       let ticket = board.requests[board.requests.count - 1]
       if ticket.reservation == nil, order.wait == 0 {
-        throw StandError("지금 배정 가능한 기기가 없습니다. devicestand status로 확인하세요.", code: EX_TEMPFAIL)
+        throw StandError(
+          AppLanguage.current("No devices available now. Check devicestand status."),
+          code: EX_TEMPFAIL
+        )
       }
       return ticket
     }

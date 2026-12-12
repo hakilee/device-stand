@@ -89,13 +89,10 @@ struct DeviceStandApp: App {
   @State private var dashboard = Dashboard()
   @State private var page = StandWindow.Page.devices(nil)
   @State private var booking: StandWindow.Booking?
-  @AppStorage("sidebarPinned") private var sidebarPinned = true
   @AppStorage("showInMenuBar") private var showInMenuBar = true
+  @AppStorage(AppLanguage.preferenceKey) private var selection: AppLanguage?
+  @State private var systemLanguage = AppLanguage.preferred(Locale.preferredLanguages)
   @Environment(\.openWindow) private var openWindow
-
-  private func toggleSidebar() {
-    sidebarPinned.toggle()
-  }
 
   private func showSettings() {
     page = .settings
@@ -104,15 +101,21 @@ struct DeviceStandApp: App {
   }
 
   var body: some Scene {
+    let lang = selection ?? systemLanguage
     Window("DeviceStand", id: "dashboard") {
       StandWindow(
         model: dashboard,
         page: $page,
         booking: $booking,
-        showInMenuBar: $showInMenuBar,
-        sidebarPinned: sidebarPinned,
-        toggleSidebar: toggleSidebar
+        showInMenuBar: $showInMenuBar
       )
+      .environment(\.appLanguage, lang)
+      .environment(\.locale, selection?.locale ?? .autoupdatingCurrent)
+      .onReceive(
+        NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)
+      ) { _ in
+        systemLanguage = AppLanguage.preferred(Locale.preferredLanguages)
+      }
       .frame(
         minWidth: StandDesign.Layout.minimumWindow.width,
         minHeight: StandDesign.Layout.minimumWindow.height
@@ -121,13 +124,8 @@ struct DeviceStandApp: App {
     .defaultSize(StandDesign.Layout.defaultWindow)
     .windowToolbarStyle(.unified(showsTitle: false))
     .commands {
-      CommandGroup(after: .sidebar) {
-        Button(sidebarPinned ? "사이드바 가리기" : "사이드바 보기", action: toggleSidebar)
-          .keyboardShortcut("s", modifiers: [.control, .command])
-          .disabled(booking != nil)
-      }
       CommandGroup(replacing: .newItem) {
-        Button("새 예약…") {
+        Button(lang("New Reservation") + "…") {
           openWindow(id: "dashboard")
           booking = StandWindow.Booking()
         }
@@ -135,7 +133,7 @@ struct DeviceStandApp: App {
         .disabled(booking != nil || dashboard.loading || dashboard.offline != nil)
       }
       CommandGroup(replacing: .appSettings) {
-        Button("설정…", action: showSettings)
+        Button(lang("Settings") + "…", action: showSettings)
           .keyboardShortcut(",")
           .disabled(booking != nil)
       }
@@ -143,6 +141,8 @@ struct DeviceStandApp: App {
 
     MenuBarExtra(isInserted: $showInMenuBar) {
       StandMenu(dashboard: dashboard, bookingOpen: booking != nil, showSettings: showSettings)
+        .environment(\.appLanguage, lang)
+        .environment(\.locale, selection?.locale ?? .autoupdatingCurrent)
     } label: {
       Image(nsImage: RelayMark.menuIcon)
         .renderingMode(.template)
@@ -152,13 +152,14 @@ struct DeviceStandApp: App {
 }
 
 private struct StandMenu: View {
+  @Environment(\.appLanguage) private var lang
   let dashboard: Dashboard
   let bookingOpen: Bool
   let showSettings: () -> Void
   @Environment(\.openWindow) private var openWindow
 
   var body: some View {
-    Button("DeviceStand 열기") {
+    Button(lang("Open DeviceStand")) {
       openWindow(id: "dashboard")
       NSApp.activate(ignoringOtherApps: true)
     }
@@ -172,20 +173,23 @@ private struct StandMenu: View {
         } else if let owner = device.externalOwner {
           owner.standLabel
         } else if device.blocker != nil {
-          "확인 필요"
+          lang("Needs attention")
         } else {
-          dashboard.board.availableSlots(device.platform) > 0 ? "사용 가능" : "상한 도달"
+          dashboard.board.availableSlots(device.platform) > 0 ? lang("Available") : lang("At limit")
         }
       Text("\(device.name.standLabel): \(status)")
     }
-    Text("대기 \(dashboard.board.waiting.count)건 (\(dashboard.board.settings.policy.title))")
+    Text(
+      lang("Waiting: \(dashboard.board.waiting.count)")
+        + " (\(dashboard.board.settings.policy.title(in: lang)))"
+    )
     Divider()
-    Button("새로고침") { Task { await dashboard.refresh(force: true) } }
+    Button(lang("Refresh")) { Task { await dashboard.refresh(force: true) } }
       .keyboardShortcut("r")
-    Button("설정…", action: showSettings)
+    Button(lang("Settings") + "…", action: showSettings)
       .keyboardShortcut(",")
       .disabled(bookingOpen)
-    Button("DeviceStand 종료") { NSApp.terminate(nil) }
+    Button(lang("Quit DeviceStand")) { NSApp.terminate(nil) }
       .keyboardShortcut("q")
   }
 }

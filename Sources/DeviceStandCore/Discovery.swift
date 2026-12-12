@@ -47,7 +47,7 @@ struct Discovery {
       }
       throw StandError(
         "\(executable.lastPathComponent) \(arguments.joined(separator: " "))"
-          + " (종료 \(process.terminationStatus))"
+          + " (\(process.terminationStatus))"
       )
     }
     return data
@@ -84,7 +84,11 @@ struct Discovery {
           simulator.name.contains(" · DeviceStand ")
         {
           blocker = "registration-required"
-          inventory.warnings.append("\(simulator.name) · 최초 부팅이 완료되지 않아 배정을 보류합니다.")
+          inventory.warnings.append(
+            AppLanguage.current(
+              "\(simulator.name) won’t be assigned until its first startup finishes."
+            )
+          )
         }
         inventory.devices.append(
           Device(
@@ -104,7 +108,7 @@ struct Discovery {
     let adb = sdk + "/platform-tools/adb"
     let emulator = sdk + "/emulator/emulator"
     guard files.isExecutableFile(atPath: adb), files.isExecutableFile(atPath: emulator) else {
-      throw StandError("Android SDK의 adb와 emulator를 확인하세요.")
+      throw StandError(AppLanguage.current("Check adb and emulator in the Android SDK."))
     }
     func lines(_ path: String, _ args: [String]) throws -> [String] {
       try String(decoding: output(path, args), as: UTF8.self)
@@ -122,7 +126,9 @@ struct Discovery {
         name != "OK",
         active[name] == nil
       else {
-        throw StandError("실행 중인 에뮬레이터의 AVD 이름 또는 연결 상태가 불확실합니다.")
+        throw StandError(
+          AppLanguage.current("Couldn’t verify the running emulator’s AVD name or connection.")
+        )
       }
       names.insert(name)
       active[name] = serial
@@ -162,7 +168,9 @@ struct Discovery {
     let data: Status
 
     func apply(to devices: inout [Device]) throws {
-      guard success else { throw StandError("agent-device 상태 조회에 실패했습니다.") }
+      guard success else {
+        throw StandError(AppLanguage.current("Couldn’t check agent-device status."))
+      }
       for entry in data.devices where !entry.acquirable {
         let target = entry.device
         let platform: Platform
@@ -217,9 +225,13 @@ struct Discovery {
       if files.fileExists(atPath: tools.path)
         || files.fileExists(atPath: home.path + "/.agent-device/device-claims")
       {
-        throw StandError("agent-device 실행 파일이 없습니다.")
+        throw StandError(AppLanguage.current("The agent-device executable is missing."))
       }
-      inventory.warnings.append("agent-device 미설치 · DeviceStand 예약만 확인합니다.")
+      inventory.warnings.append(
+        AppLanguage.current(
+          "agent-device isn’t installed. Only DeviceStand reservations are checked."
+        )
+      )
       return
     }
     let result = try JSONDecoder()
@@ -265,7 +277,7 @@ struct Discovery {
         let runtime = phones.max(by: {
           $0.version.compare($1.version, options: .numeric) == .orderedAscending
         }), let type = runtime.supportedDeviceTypes?.first(where: { $0.productFamily == "iPhone" })
-      else { throw StandError("설치된 iPhone 시뮬레이터 런타임이 없습니다.") }
+      else { throw StandError(AppLanguage.current("No iPhone simulator runtime is installed.")) }
       let name = uniqueName(type.name + " · DeviceStand ")
       let data = try output(
         "/usr/bin/xcrun",
@@ -279,7 +291,7 @@ struct Discovery {
           $0.platform == .ios && $0.id.caseInsensitiveCompare(udid) == .orderedSame
         })
       else {
-        throw StandError("생성된 시뮬레이터 ID를 확인할 수 없습니다.")
+        throw StandError(AppLanguage.current("Couldn’t verify the new simulator’s ID."))
       }
       _ = try output("/usr/bin/xcrun", ["simctl", "boot", udid], creating: true)
       return udid
@@ -292,7 +304,9 @@ struct Discovery {
         (["latest"] + versions.sorted { $0.localizedStandardCompare($1) == .orderedDescending })
         .map { tools + "/" + $0 + "/bin/avdmanager" }
       guard let manager = candidates.first(where: files.isExecutableFile(atPath:)) else {
-        throw StandError("Android SDK Command-line Tools의 avdmanager가 없습니다.")
+        throw StandError(
+          AppLanguage.current("avdmanager is missing from Android SDK Command-line Tools.")
+        )
       }
       #if arch(arm64)
         let abi = "arm64-v8a"
@@ -317,7 +331,9 @@ struct Discovery {
           return name
         }
       }
-      throw StandError("설치된 Android 휴대전화 시스템 이미지(\(abi))가 없습니다.")
+      throw StandError(
+        AppLanguage.current("No Android phone system image is installed for \(abi).")
+      )
     }
   }
 
@@ -326,15 +342,23 @@ struct Discovery {
     result.failedPlatforms = []
     do { try ios(&result) } catch {
       result.failedPlatforms?.append(.ios)
-      result.warnings.append("iOS 조회 실패: " + error.localizedDescription)
+      result.warnings.append(
+        AppLanguage.current("Couldn’t check iOS: \(error.localizedDescription)")
+      )
     }
     do { result.devices += try android() } catch {
       result.failedPlatforms?.append(.android)
-      result.warnings.append("Android 조회 실패: " + error.localizedDescription)
+      result.warnings.append(
+        AppLanguage.current("Couldn’t check Android: \(error.localizedDescription)")
+      )
     }
     do { try ownership(&result) } catch {
       result.failedPlatforms = Platform.allCases
-      result.warnings.append("점유 확인 실패 · 신규 배정 중지: " + error.localizedDescription)
+      result.warnings.append(
+        AppLanguage.current(
+          "Can’t verify device usage. New assignments paused: \(error.localizedDescription)"
+        )
+      )
       for index in result.devices.indices { result.devices[index].blocker = "unknown" }
     }
     result.devices.sort { left, right in

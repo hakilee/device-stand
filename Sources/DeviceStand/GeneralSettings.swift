@@ -1,7 +1,10 @@
+import DeviceStandCore
 import ServiceManagement
 import SwiftUI
 
 struct GeneralSettings: View {
+  @Environment(\.appLanguage) private var lang
+  @AppStorage(AppLanguage.preferenceKey) private var selection: AppLanguage?
   @Binding var showInMenuBar: Bool
   @Environment(\.scenePhase) private var phase
   @State private var status = SMAppService.Status.notRegistered
@@ -31,23 +34,43 @@ struct GeneralSettings: View {
   }
 
   var body: some View {
-    StandCard(title: "실행 및 표시") {
+    StandCard(title: lang("Startup and Display")) {
+      HStack(spacing: StandDesign.Space.related) {
+        RowLabel(
+          symbol: "globe",
+          title: lang("Language"),
+          detail: lang("Applies to the app and the CLI.")
+        )
+        Picker(lang("Language"), selection: $selection) {
+          Text(lang("System Default")).tag(AppLanguage?.none)
+          Divider()
+          ForEach(AppLanguage.allCases, id: \.self) { language in
+            Text(verbatim: language.name).tag(Optional(language))
+          }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
+      }
+      .modifier(ListRow(first: true))
+
       Toggle(isOn: launchAtLogin) {
         RowLabel(
           symbol: "power",
-          title: "로그인 시 자동 실행",
+          title: lang("Open at Login"),
           detail: status == .requiresApproval
-            ? "시스템 설정의 로그인 항목에서 허용하세요." : "Mac에 로그인할 때 DeviceStand를 엽니다.",
+            ? lang("Allow DeviceStand in Login Items in System Settings.")
+            : lang("Open DeviceStand when you log in to your Mac."),
           detailColor: status == .requiresApproval ? StandDesign.busy : StandDesign.muted
         )
       }
-      .accessibilityLabel("로그인 시 자동 실행")
-      .modifier(ListRow(first: true))
+      .accessibilityLabel(lang("Open at Login"))
+      .modifier(ListRow(first: false))
 
       if status == .requiresApproval || error != nil {
         VStack(alignment: .leading, spacing: StandDesign.Space.related) {
           if let error { Text(error).standNote(color: StandDesign.alert) }
-          Button("로그인 항목 열기") { SMAppService.openSystemSettingsLoginItems() }
+          Button(lang("Open Login Items")) { SMAppService.openSystemSettingsLoginItems() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, StandDesign.Layout.icon + StandDesign.Layout.iconGap)
@@ -57,12 +80,13 @@ struct GeneralSettings: View {
       Toggle(isOn: $showInMenuBar) {
         RowLabel(
           symbol: "menubar.rectangle",
-          title: "메뉴 막대에 표시",
+          title: lang("Show in Menu Bar"),
           detail: showInMenuBar
-            ? "메뉴 막대에서 기기 상태와 대기열을 확인합니다." : "아이콘을 숨겨도 Dock에서 앱을 다시 열 수 있습니다."
+            ? lang("Check devices and the queue in the menu bar.")
+            : lang("You can still open the app from the Dock.")
         )
       }
-      .accessibilityLabel("메뉴 막대에 표시")
+      .accessibilityLabel(lang("Show in Menu Bar"))
       .modifier(ListRow(first: false))
     }
     .toggleStyle(.switch)

@@ -2,6 +2,7 @@ import DeviceStandCore
 import SwiftUI
 
 struct DeviceRow: View {
+  @Environment(\.appLanguage) private var lang
   let device: Device
   let holder: Request?
   let atLimit: Bool
@@ -10,26 +11,28 @@ struct DeviceRow: View {
   @State private var confirmation: String?
 
   private var actionTitle: String {
-    holder == nil && device.blocker == nil && !atLimit ? "예약" : "대기 신청"
+    holder == nil && device.blocker == nil && !atLimit ? lang("Reserve") : lang("Join Queue")
   }
 
   private var status: StandBadge {
-    if device.blocker == "unknown" { return StandBadge(text: "확인 불가", color: StandDesign.alert) }
-    if holder != nil { return StandBadge(text: "예약 중", color: StandDesign.ink) }
+    if device.blocker == "unknown" {
+      return StandBadge(text: lang("Unknown"), color: StandDesign.alert)
+    }
+    if holder != nil { return StandBadge(text: lang("In Use"), color: StandDesign.ink) }
     if device.blocker != nil {
       return StandBadge(
-        text: device.externalOwner == nil ? "준비 중" : "외부 사용 중",
+        text: device.externalOwner == nil ? lang("Preparing") : lang("In use elsewhere"),
         color: StandDesign.busy
       )
     }
-    if atLimit { return StandBadge(text: "상한 도달") }
-    return StandBadge(text: "사용 가능", color: StandDesign.available)
+    if atLimit { return StandBadge(text: lang("At limit")) }
+    return StandBadge(text: lang("Available"), color: StandDesign.available)
   }
 
   private var detail: String {
     let owners = [holder?.owner, device.externalOwner?.standLabel].compactMap { $0 }
     if !owners.isEmpty { return owners.joined(separator: ", ") }
-    return "\(device.version) \(device.booted ? "실행 중" : "전원 꺼짐")"
+    return device.version + " " + (device.booted ? lang("Running") : lang("Off"))
   }
 
   private func copy(_ value: String, message: String) {
@@ -54,7 +57,8 @@ struct DeviceRow: View {
             .font(StandDesign.TypeStyle.action)
             .lineLimit(1)
             .underline(hovering)
-            .frame(width: StandDesign.Layout.action)
+            .fixedSize()
+            .frame(minWidth: StandDesign.Layout.action)
         }
         .frame(minHeight: StandDesign.Layout.row)
         .contentShape(Rectangle())
@@ -64,17 +68,17 @@ struct DeviceRow: View {
       .accessibilityLabel("\(name), \(detail), \(status.text), \(actionTitle)")
       .help("\(name) \(actionTitle)\n\(detail)\n\(device.id)")
       Menu {
-        Button("기기 ID 복사") { copy(device.id, message: "기기 ID를 복사했습니다") }
-        Button("예약 명령 복사") {
+        Button(lang("Copy Device ID")) { copy(device.id, message: lang("Device ID copied")) }
+        Button(lang("Copy Reservation Command")) {
           let target = device.key.replacingOccurrences(of: "'", with: "'\\''")
           copy(
             "devicestand acquire \(device.platform.rawValue) --minutes 10"
               + " --device '\(target)' --json",
-            message: "예약 명령을 복사했습니다"
+            message: lang("Reservation command copied")
           )
         }
       } label: {
-        Label("\(name) 복사 메뉴", systemImage: "ellipsis")
+        Label(lang("Copy options for \(name)"), systemImage: "ellipsis")
           .labelStyle(.iconOnly)
           .font(StandDesign.TypeStyle.label)
           .frame(width: StandDesign.Layout.accessory, height: StandDesign.Layout.accessory)
@@ -83,7 +87,7 @@ struct DeviceRow: View {
       .menuStyle(.borderlessButton)
       .menuIndicator(.hidden)
       .frame(width: StandDesign.Layout.accessory, height: StandDesign.Layout.accessory)
-      .help("\(name) 기기 ID 또는 예약 명령 복사")
+      .help(lang("Copy the device ID or reservation command for \(name)"))
     }
     .task(id: confirmation) {
       guard confirmation != nil else { return }
@@ -96,6 +100,7 @@ struct DeviceRow: View {
 }
 
 struct RequestRow: View {
+  @Environment(\.appLanguage) private var lang
   let ticket: Request
   let model: Dashboard
   let position: Int?
@@ -114,18 +119,18 @@ struct RequestRow: View {
         if let position {
           let protected = ticket.protected(by: model.board.settings)
           StandBadge(
-            text: protected ? "\(position)순위 대기 보호" : "\(position)순위",
+            text: protected ? lang("#\(position) Priority") : lang("#\(position)"),
             color: protected ? StandDesign.ink : StandDesign.busy
           )
-          .help("같은 기기 추월 \(ticket.bypasses ?? 0)회")
+          .help(lang("Times skipped for this device: \(ticket.bypasses ?? 0)"))
           HStack(spacing: StandDesign.Space.related) {
-            Text("\(ticket.createdAt.formatted(date: .omitted, time: .shortened)) 접수").standNote()
-            Text("\(ticket.estimatedMinutes)분").standNote()
+            Text(lang.time(ticket.createdAt, style: .shortened)).standNote()
+            Text(lang("\(ticket.estimatedMinutes) min")).standNote()
           }
         } else if let end = ticket.reservation?.expiresAt {
-          Text("\(end.formatted(date: .omitted, time: .standard)) 반납").standNote()
+          Text(lang("Until \(lang.time(end))")).standNote()
         } else {
-          Text("명령 종료 시 반납").standNote()
+          Text(lang("Until command ends")).standNote()
         }
       }
       .monospacedDigit()
@@ -133,29 +138,33 @@ struct RequestRow: View {
       HStack(spacing: StandDesign.Space.related) {
         if ticket.source == .app {
           if ticket.reservation != nil {
-            Button("+15분") {
+            Button("+" + lang("\(15) min")) {
               Task { _ = await model.submit { try Stand.changeManual(id: ticket.id, extend: 900) } }
             }
-            .frame(width: StandDesign.Layout.action)
-            .accessibilityLabel("\(ticket.owner) 15분 연장")
+            .frame(minWidth: StandDesign.Layout.action)
+            .accessibilityLabel(lang("Extend \(ticket.owner) by 15 minutes"))
           }
-          let action = ticket.reservation == nil ? "취소" : "반납"
+          let action = ticket.reservation == nil ? lang("Cancel") : lang("Release")
           Button(action) {
             Task { _ = await model.submit { try Stand.changeManual(id: ticket.id) } }
           }
-          .frame(width: StandDesign.Layout.accessory)
+          .frame(minWidth: StandDesign.Layout.accessory)
           .accessibilityLabel("\(ticket.owner) \(action)")
         } else {
-          Label(ticket.requester == .cli ? "CLI 관리" : ticket.requester.title, systemImage: "lock")
-            .font(StandDesign.TypeStyle.note)
-            .foregroundStyle(StandDesign.muted)
-            .lineLimit(1)
-            .help("요청한 CLI에서 반납하거나 대기를 취소하세요.")
+          Label(
+            ticket.requester == .cli ? lang("CLI only") : ticket.requester.title,
+            systemImage: "lock"
+          )
+          .font(StandDesign.TypeStyle.note)
+          .foregroundStyle(StandDesign.muted)
+          .lineLimit(1)
+          .help(lang("Use the requesting CLI to release the device or cancel the wait."))
         }
       }
       .buttonStyle(.borderless)
       .disabled(model.saving)
-      .frame(width: StandDesign.Layout.actions, alignment: .trailing)
+      .fixedSize()
+      .frame(minWidth: StandDesign.Layout.actions, alignment: .trailing)
     }
   }
 }

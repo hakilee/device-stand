@@ -2,6 +2,7 @@ import DeviceStandCore
 import SwiftUI
 
 struct ReservationHistory: View {
+  @Environment(\.appLanguage) private var lang
   private struct Load: Equatable {
     let query: HistoryQuery
     let revision: UUID?
@@ -26,13 +27,13 @@ struct ReservationHistory: View {
     let load = Load(query: query, revision: revision, attempt: attempt)
     Group {
       if query.page == nil {
-        StandCard(title: "완료", expanded: $expanded) {
-          if let result { StandBadge(text: "\(result.total)건") }
+        StandCard(title: lang("Completed"), expanded: $expanded) {
+          if let result { StandBadge(text: lang("\(result.total)")) }
         } content: {
           rows
           if let result, result.total > HistoryPage.previewCount {
-            Button("더 보기", action: navigate)
-              .help("완료 내역 \(result.total)건 모두 보기")
+            Button(lang("Show More"), action: navigate)
+              .help(lang("View all completed reservations"))
               .frame(maxWidth: .infinity, minHeight: StandDesign.Layout.row)
           }
         }
@@ -61,24 +62,25 @@ struct ReservationHistory: View {
   private var archive: some View {
     VStack(alignment: .leading, spacing: StandDesign.Layout.cardGap) {
       PageHeading(
-        title: "완료 내역",
-        subtitle: result.map { "총 \($0.total)건" } ?? "완료된 예약을 확인합니다."
+        title: lang("Reservation History"),
+        subtitle: result.map { lang("Total: \($0.total)") }
+          ?? lang("Review completed reservations.")
       ) {
-        Button("작업 대기열", systemImage: "chevron.backward", action: navigate)
+        Button(lang("Task Queue"), systemImage: "chevron.backward", action: navigate)
           .modifier(GlassAction())
           .keyboardShortcut("[")
       }
       .padding(.horizontal, StandDesign.Layout.inset)
       HStack(spacing: StandDesign.Space.related) {
-        Picker("요청 앱", selection: $query.requester) {
-          Text("모든 요청 앱").tag(RequestApp?.none)
+        Picker(lang("Requesting app"), selection: $query.requester) {
+          Text(lang("All apps")).tag(RequestApp?.none)
           ForEach(RequestApp.allCases, id: \.self) { app in
             Text(app.title).tag(Optional(app))
           }
         }
         .onChange(of: query.requester) { query.page = 1 }
-        Picker("플랫폼", selection: $query.platform) {
-          Text("모든 플랫폼").tag(Platform?.none)
+        Picker(lang("Platforms"), selection: $query.platform) {
+          Text(lang("All platforms")).tag(Platform?.none)
           ForEach(Platform.allCases, id: \.self) { platform in
             Text(platform.title).tag(Optional(platform))
           }
@@ -90,12 +92,16 @@ struct ReservationHistory: View {
             .font(StandDesign.TypeStyle.note)
             .monospacedDigit()
             .foregroundStyle(StandDesign.muted)
-            .accessibilityLabel("\(result.pages)페이지 중 \(result.page)페이지")
+            .accessibilityLabel(lang("Page \(result.page) of \(result.pages)"))
           ControlGroup {
-            Button("이전 페이지", systemImage: "chevron.backward") { query.page = result.page - 1 }
-              .disabled(result.page <= 1)
-            Button("다음 페이지", systemImage: "chevron.forward") { query.page = result.page + 1 }
-              .disabled(result.page >= result.pages)
+            Button(lang("Previous Page"), systemImage: "chevron.backward") {
+              query.page = result.page - 1
+            }
+            .disabled(result.page <= 1)
+            Button(lang("Next Page"), systemImage: "chevron.forward") {
+              query.page = result.page + 1
+            }
+            .disabled(result.page >= result.pages)
           }
           .labelStyle(.iconOnly)
           .fixedSize()
@@ -118,12 +124,15 @@ struct ReservationHistory: View {
     if let failure {
       HStack {
         Text(failure).standNote(color: StandDesign.alert)
-        Button("다시 시도") { attempt += 1 }
+        Button(lang("Try Again")) { attempt += 1 }
       }
       .frame(minHeight: StandDesign.Layout.row)
     } else if let result {
       if result.records.isEmpty {
-        EmptyRow(message: query.page == nil ? "완료된 예약이 없습니다." : "조건에 맞는 예약이 없습니다.")
+        EmptyRow(
+          message: query.page == nil
+            ? lang("No completed reservations.") : lang("No matching reservations.")
+        )
       }
       ForEach(result.records) { entry in
         CompletedRow(entry: entry)
@@ -138,13 +147,14 @@ struct ReservationHistory: View {
 }
 
 private struct CompletedRow: View {
+  @Environment(\.appLanguage) private var lang
   let entry: CompletedReservation
 
   private var reason: String {
     switch entry.reason {
-    case .returned: "반납"
-    case .expired: "시간 만료"
-    case .commandEnded: "명령 종료"
+    case .returned: lang("Released")
+    case .expired: lang("Expired")
+    case .commandEnded: lang("Command ended")
     }
   }
 
@@ -157,25 +167,25 @@ private struct CompletedRow: View {
       )
       VStack(alignment: .leading, spacing: StandDesign.Layout.detailGap) {
         Text(entry.requester.title).font(StandDesign.TypeStyle.label)
-        let date = entry.endedAt.formatted(
-          .dateTime.year(.twoDigits).month(.twoDigits).day(.twoDigits)
+        Text(
+          entry.endedAt,
+          format: .dateTime.year(.twoDigits).month(.twoDigits).day(.twoDigits).hour().minute()
         )
-        Text("\(date) \(entry.endedAt.formatted(date: .omitted, time: .shortened))")
-          .lineLimit(1)
-          .minimumScaleFactor(0.9)
-          .font(StandDesign.TypeStyle.note)
-          .monospacedDigit()
-          .foregroundStyle(StandDesign.muted)
+        .lineLimit(1)
+        .minimumScaleFactor(0.9)
+        .font(StandDesign.TypeStyle.note)
+        .monospacedDigit()
+        .foregroundStyle(StandDesign.muted)
       }
-      .frame(width: StandDesign.Layout.requestDetails, alignment: .leading)
-      StandBadge(text: reason).frame(width: StandDesign.Layout.actions, alignment: .trailing)
+      .frame(minWidth: StandDesign.Layout.requestDetails, alignment: .leading)
+      StandBadge(text: reason).frame(minWidth: StandDesign.Layout.actions, alignment: .trailing)
     }
     .accessibilityElement(children: .combine)
     .help(
       """
       \(entry.owner)
       \(entry.platform.title) / \(entry.deviceName.standLabel)
-      \(entry.since.formatted()) – \(entry.endedAt.formatted())
+      \(entry.since.formatted(.dateTime.locale(lang.locale))) – \(entry.endedAt.formatted(.dateTime.locale(lang.locale)))
       """
     )
   }
