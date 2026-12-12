@@ -11,7 +11,9 @@ package enum Platform: String, CaseIterable, Codable, Sendable {
 package enum QueuePolicy: String, Codable, Sendable, CaseIterable {
   case balanced, fifo
 
-  package var title: String { self == .balanced ? "짧은 작업 우선" : "접수순" }
+  package func title(in lang: AppLanguage) -> String {
+    self == .balanced ? lang("Shortest first") : lang("Arrival order")
+  }
 }
 
 package struct PoolSettings: Codable, Equatable, Sendable {
@@ -29,12 +31,23 @@ package struct PoolSettings: Codable, Equatable, Sendable {
     platform == .ios ? iosLimit : androidLimit
   }
 
+  package func prioritySummary(in lang: AppLanguage) -> String {
+    if maxBypasses == 1 {
+      return lang("Shortest first. Priority after \(agingMinutes) min or one skip.")
+    }
+    return lang("Shortest first. Priority after \(agingMinutes) min or \(maxBypasses) skips.")
+  }
+
   func validate() throws {
     guard iosLimit >= 0, androidLimit >= 0 else {
-      throw StandError("기기 상한은 0 이상이어야 합니다. 0은 신규 배정을 중지합니다.")
+      throw StandError(
+        AppLanguage.current("Limits cannot be negative. Use 0 to pause new assignments.")
+      )
     }
     guard Self.agingRange.contains(agingMinutes), maxBypasses > 0 else {
-      throw StandError("대기 보호 시간은 1~1440분, 추월 횟수는 1 이상이어야 합니다.")
+      throw StandError(
+        AppLanguage.current("Set a wait threshold of 1–1440 minutes and allow at least one skip.")
+      )
     }
   }
 }
@@ -213,7 +226,9 @@ package struct Board: Codable, Equatable, Sendable {
         creationFailures?[$0.rawValue]?.message
       }
     if pendingHistory != nil {
-      messages.append("완료 내역을 저장하지 못했습니다. 다음 갱신에서 다시 시도합니다.")
+      messages.append(
+        AppLanguage.current("Couldn’t save reservation history. Will retry on the next refresh.")
+      )
     }
     return messages
   }
@@ -338,13 +353,19 @@ package struct Board: Codable, Equatable, Sendable {
 
   mutating func change(id: String, source: Source, extend: Int?, now: Date) throws {
     guard let index = requests.firstIndex(where: { $0.id == id && $0.source == source }) else {
-      throw StandError("예약을 찾을 수 없습니다. 이미 반납·만료되었거나 키가 올바르지 않습니다.")
+      throw StandError(
+        AppLanguage.current(
+          "Reservation not found. It was released, expired or the key is incorrect."
+        )
+      )
     }
     if let extend {
       guard let end = requests[index].reservation?.expiresAt,
         Order.durationRange.contains(extend)
       else {
-        throw StandError("시간제 예약만 1~86400초 연장할 수 있습니다.")
+        throw StandError(
+          AppLanguage.current("Only timed reservations can be extended, by 1–86400 seconds.")
+        )
       }
       requests[index].reservation?.expiresAt = max(end, now).addingTimeInterval(Double(extend))
     } else {

@@ -24,6 +24,12 @@ jobs:
           ./scripts/install.sh --guides
           codesign --verify --strict "$HOME/Applications/DeviceStand.app"
           "$HOME/.local/bin/devicestand" --help
+          resources=DeviceStand_DeviceStandCore.bundle
+          diff -qr "$HOME/Applications/DeviceStand.app/Contents/Resources/$resources" "$HOME/.local/bin/$resources"
+          "$HOME/.local/bin/devicestand" --help -AppleLanguages '(zh-TW)' > "$temp/help"
+          grep -Fq '模擬器' "$temp/help"
+          "$HOME/.local/bin/devicestand" --help -AppleLanguages '(zh-TW)' -appLanguage ko > "$temp/help"
+          grep -Fq '시뮬레이터' "$temp/help"
           cmp "$temp/expected" "$HOME/.codex/AGENTS.md"
           guide="$HOME/.claude/CLAUDE.md"
           grep -Fq 'acquire <ios|android> --minutes <estimate> --json' "$guide"

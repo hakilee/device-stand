@@ -2,35 +2,35 @@ import Darwin
 import DeviceStandCore
 import Foundation
 
+private let lang = AppLanguage.current
 private let defaults = PoolSettings()
 private let usage = """
-  DeviceStand · 이 Mac의 iOS Simulator / Android Emulator 대기열
+  DeviceStand · \(lang("Local queue for iOS simulators and Android emulators"))
 
     devicestand status [--json]
-    devicestand config [--ios 수] [--android 수] [--policy balanced|fifo]
-                       [--aging-minutes 분] [--max-bypasses 횟수] [--json]
-    devicestand acquire ios|android [옵션] [--ttl 초] [--json]
-    devicestand renew <예약 키> [--minutes 분 | --ttl 초] [--json]
-    devicestand release <예약 키> [--json]
-    devicestand run ios|android [옵션] -- <명령> [인자 ...]
+    devicestand config [--ios N] [--android N] [--policy balanced|fifo]
+                       [--aging-minutes MIN] [--max-bypasses N] [--json]
+    devicestand acquire ios|android [OPTIONS] [--ttl SEC] [--json]
+    devicestand renew <LEASE> [--minutes MIN | --ttl SEC] [--json]
+    devicestand release <LEASE> [--json]
+    devicestand run ios|android [OPTIONS] -- <COMMAND> [ARGS ...]
 
-  옵션
-    --device ID|이름   기존 기기 지정 (기본: 먼저 쓸 수 있는 기기)
-    --owner 작업명     대기열 표시 이름 (기본: 현재 디렉터리)
-    --requester 앱     요청 앱 표시 (t3, codex, claude, cli, 생략 시 자동 판별)
-    --wait 초          최대 대기 시간 (기본: \(Order.defaultWait), 0: 한 번만 시도)
-    --minutes 분       예약 시간 또는 run 예상 시간 \
-  (기본: \(Order.defaultMinutes)분, 최대: \(Order.minuteRange.upperBound)분)
-    --ttl 초           acquire / renew의 예약 시간을 초로 지정 (--minutes와 택일)
+  \(lang("Options"))
+    --device ID|NAME   \(lang("Select an existing device. Default: first available."))
+    --owner NAME       \(lang("Task name. Default: current directory."))
+    --requester APP    \(lang("Requesting app: t3, codex, claude or cli. Detected automatically if omitted."))
+    --wait SEC         \(lang("Wait up to \(Order.defaultWait) seconds by default. Use 0 to try once."))
+    --minutes MIN      \(lang("Reservation or estimated run time in minutes. Default: \(Order.defaultMinutes). Maximum: \(Order.minuteRange.upperBound)."))
+    --ttl SEC          \(lang("Duration in seconds for acquire or renew. Use instead of --minutes."))
 
-  상한은 기본 iOS \(defaults.iosLimit)대, Android \(defaults.androidLimit)대입니다. 0은 해당 플랫폼의 신규 배정을 멈춥니다.
-  balanced는 짧은 요청을 우선하되 기본 \(defaults.agingMinutes)분 대기 또는 \
-  \(defaults.maxBypasses)번 추월 후 접수순으로 보호합니다.
-  fifo는 사용 가능한 기기에 접수순으로 배정합니다. 실행 중인 작업은 중단하지 않습니다.
+  \(lang("Default limits: iOS \(defaults.iosLimit), Android \(defaults.androidLimit). Set 0 to pause new assignments."))
+  balanced: \(defaults.prioritySummary(in: lang))
+  fifo: \(lang("The oldest compatible request gets the next available device."))
+  \(lang("Running tasks are never interrupted."))
 
-  여러 단계 작업에는 acquire → 호스트에서 열기 → 호스트에서 닫기 → release.
-  단일 명령은 run으로 실행하면 종료 시 자동 반납합니다. 대기는 Ctrl+C로 취소합니다.
-  상한 안에서 새 기기가 필요하면 생성합니다. 새 iOS 기기만 최초 등록을 위해 한 번 부팅합니다.
+  \(lang("For multiple steps, use acquire, open and close your host session, then use release."))
+  \(lang("For one command, run releases the device automatically. Press Ctrl+C to stop waiting."))
+  \(lang("New devices are created within the limit. Only new iOS simulators boot once for registration."))
   """
 
 private func log(_ message: String) {
@@ -42,10 +42,6 @@ private func printJSON(_ value: some Encodable) throws {
   encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
   encoder.dateEncodingStrategy = .iso8601
   FileHandle.standardOutput.write(try encoder.encode(value) + Data([10]))
-}
-
-private func time(_ date: Date) -> String {
-  date.formatted(date: .omitted, time: .standard)
 }
 
 private func status(json: Bool) throws {
@@ -77,24 +73,30 @@ private func status(json: Bool) throws {
     return
   }
   print(
-    "등록 / 상한  iOS \(board.deviceCount(.ios))/\(board.settings.iosLimit)"
+    lang("Registered / limit") + "  iOS \(board.deviceCount(.ios))/\(board.settings.iosLimit)"
       + " · Android \(board.deviceCount(.android))/\(board.settings.androidLimit)"
-      + " · \(board.settings.policy.title)"
+      + " · \(board.settings.policy.title(in: lang))"
   )
   for message in board.warnings { print("! " + message) }
   for device in board.inventory.devices {
     let holder = board.holder(of: device)
     var state: [String] = []
     if let holder {
-      let end = holder.reservation?.expiresAt.map { time($0) + "까지" } ?? "명령 실행 중"
-      state.append("예약: \(holder.owner) (\(end))")
+      let end =
+        holder.reservation?.expiresAt.map { lang("Until \(lang.time($0))") }
+        ?? lang("Until command ends")
+      state.append(lang("In use by \(holder.owner)") + " (\(end))")
     }
-    if let blocker = device.blocker { state.append("호스트: \(device.externalOwner ?? blocker)") }
+    if let blocker = device.blocker {
+      state.append(lang("Host: \(device.externalOwner ?? blocker)"))
+    }
     if state.isEmpty {
-      state.append(board.availableSlots(device.platform) == 0 ? "상한 도달" : "사용 가능")
+      state.append(
+        board.availableSlots(device.platform) == 0 ? lang("At limit") : lang("Available")
+      )
     }
     print(
-      "\(device.platform.title)  \(device.name)  \(device.booted ? "실행 중" : "꺼짐")"
+      "\(device.platform.title)  \(device.name)  \(device.booted ? lang("Running") : lang("Off"))"
         + "  \(state.joined(separator: " / "))"
     )
     print("  \(device.id)")
@@ -103,15 +105,18 @@ private func status(json: Bool) throws {
     if let reservation = request.reservation,
       !board.inventory.devices.contains(where: { board.holder(of: $0)?.id == request.id })
     {
-      print("목록에서 사라진 기기 예약: \(reservation.device.name) · \(request.owner)")
+      print(
+        lang("Device in use no longer listed: \(reservation.device.name)") + " · \(request.owner)"
+      )
     }
   }
-  print("대기 \(waiting.count)건")
+  print(lang("Waiting: \(waiting.count)"))
   for (index, ticket) in waiting.enumerated() {
-    let priority = ticket.protected(by: board.settings) ? " · 대기 보호" : ""
+    let priority = ticket.protected(by: board.settings) ? " · " + lang("Priority") : ""
     print(
       "  \(index + 1). \(ticket.owner) · \(ticket.targetLabel)"
-        + " · 예상 \(ticket.estimatedMinutes)분\(priority) · \(time(ticket.deadline))까지 대기"
+        + " · " + lang("\(ticket.estimatedMinutes) min") + priority
+        + " · " + lang("Waiting until \(lang.time(ticket.deadline))")
     )
   }
 }
@@ -127,9 +132,9 @@ private func receipt(_ reservation: Reservation, key: String, json: Bool) throws
     try printJSON(Receipt(lease: key, device: reservation.device, expiresAt: reservation.expiresAt))
   } else {
     print("\(reservation.device.name)  \(reservation.device.id)  (local)")
-    if let end = reservation.expiresAt { print("예약 만료: \(time(end))") }
-    print("연장: devicestand renew \(key)")
-    print("반납: devicestand release \(key)")
+    if let end = reservation.expiresAt { print(lang("Expires: \(lang.time(end))")) }
+    print(lang("Extend") + ": devicestand renew \(key)")
+    print(lang("Release") + ": devicestand release \(key)")
   }
 }
 
@@ -154,7 +159,7 @@ private func main() throws {
     print(usage)
     return
   }
-  let invalid = StandError("사용법을 확인하세요: devicestand --help", code: EX_USAGE)
+  let invalid = StandError(lang("For usage, run devicestand --help."), code: EX_USAGE)
   guard ["status", "config", "acquire", "run", "renew", "release"].contains(action) else {
     throw invalid
   }
@@ -183,10 +188,10 @@ private func main() throws {
       }
     }
     if json { return try printJSON(settings) }
-    print("iOS 상한 \(settings.iosLimit)대 · Android 상한 \(settings.androidLimit)대")
-    print("배정: \(settings.policy.title) (\(settings.policy.rawValue))")
+    print("iOS: \(settings.iosLimit) · Android: \(settings.androidLimit)")
+    print(lang("Scheduling") + ": \(settings.policy.title(in: lang)) (\(settings.policy.rawValue))")
     if settings.policy == .balanced {
-      print("대기 보호: \(settings.agingMinutes)분 대기 또는 \(settings.maxBypasses)번 추월")
+      print(settings.prioritySummary(in: lang))
     }
     return
   }
@@ -242,7 +247,7 @@ private func main() throws {
     } else if json {
       try printJSON(["released": true])
     } else {
-      print("반납했습니다.")
+      print(lang("Released"))
     }
     return
   }
@@ -263,11 +268,15 @@ private func main() throws {
   while ticket.reservation == nil {
     Thread.sleep(forTimeInterval: announced ? 0.5 : 0.15)
     guard let next = try Stand.poll(order) else {
-      throw StandError("대기 시간이 끝났습니다. 배정된 기기가 없습니다.", code: EX_TEMPFAIL)
+      throw StandError(lang("The wait timed out. No device was assigned."), code: EX_TEMPFAIL)
     }
     ticket = next
     if ticket.reservation == nil, !announced {
-      log("\(ticket.targetLabel) 대기 중 · \(time(ticket.deadline))까지 · Ctrl+C로 취소")
+      log(
+        lang(
+          "Waiting for \(ticket.targetLabel) until \(lang.time(ticket.deadline)). Press Ctrl+C to cancel."
+        )
+      )
       for warning in try Stand.status().warnings { log(warning) }
       announced = true
     }

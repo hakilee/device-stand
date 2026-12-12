@@ -1,5 +1,10 @@
 import AppKit
+import DeviceStandCore
 import SwiftUI
+
+extension EnvironmentValues {
+  @Entry var appLanguage = AppLanguage.current
+}
 
 enum StandDesign {
   static let canvas = neutral(0xFF, 0x19)
@@ -80,9 +85,6 @@ enum StandDesign {
     static let row: CGFloat = 32
     static let listInset: CGFloat = 10
     static let radius: CGFloat = 20
-    static let slide = Animation.easeInOut(duration: 0.25)
-    static let revealDelay = Duration.milliseconds(140)
-    static let dismissDelay = Duration.milliseconds(240)
 
     static func width(_ proposed: CGFloat) -> CGFloat {
       min(256, max(200, proposed))

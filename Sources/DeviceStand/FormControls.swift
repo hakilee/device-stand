@@ -1,15 +1,16 @@
+import DeviceStandCore
 import SwiftUI
 
 struct StandSegments<Choice: CaseIterable & Hashable>: View
 where Choice.AllCases: RandomAccessCollection {
-  let title: LocalizedStringKey
+  let title: String
   @Binding var selection: Choice
-  let label: KeyPath<Choice, String>
+  let label: (Choice) -> String
 
   var body: some View {
     Picker(title, selection: $selection) {
       ForEach(Choice.allCases, id: \.self) { choice in
-        Text(choice[keyPath: label]).tag(choice)
+        Text(label(choice)).tag(choice)
       }
     }
     .pickerStyle(.segmented)
@@ -62,17 +63,18 @@ struct NumberInput: Equatable {
 }
 
 struct NumberField: View {
+  @Environment(\.appLanguage) private var lang
   let label: String
   @Binding var input: NumberInput
-  let unit: String
+  let unit: String?
 
   var body: some View {
     HStack(spacing: StandDesign.Space.tight) {
-      TextField(label, text: $input.text, prompt: Text("숫자"))
+      TextField(label, text: $input.text, prompt: Text(lang("Number")))
         .multilineTextAlignment(.trailing)
         .frame(width: StandDesign.Layout.number)
       Stepper(label, value: $input.step, in: input.range)
-      Text(unit).padding(.leading, StandDesign.Space.tight)
+      if let unit { Text(unit).padding(.leading, StandDesign.Space.tight) }
     }
     .labelsHidden()
     .fixedSize()

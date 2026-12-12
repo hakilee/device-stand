@@ -5,18 +5,21 @@ struct BookingSheet: View {
   let model: Dashboard
   let onSubmitted: () -> Void
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.appLanguage) private var lang
   @State private var failure: String?
   @State private var destination: String
-  @State private var owner = "직접 사용"
+  @State private var owner: String
   @State private var minutes = NumberInput(Order.defaultMinutes, in: Order.minuteRange)
   @FocusState private var editingOwner: Bool
 
   init(
     model: Dashboard,
     initial: String?,
+    defaultOwner: String,
     onSubmitted: @escaping () -> Void
   ) {
     self.model = model
+    _owner = State(initialValue: defaultOwner)
     self.onSubmitted = onSubmitted
     _destination = State(
       initialValue: initial ?? model.board.inventory.devices.first?.platform.rawValue ?? "ios"
@@ -36,11 +39,11 @@ struct BookingSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: StandDesign.Space.field) {
-      Text("기기 예약").standHeading(.h1, font: StandDesign.TypeStyle.sheet)
+      Text(lang("Reserve a Device")).standHeading(.h1, font: StandDesign.TypeStyle.sheet)
       Form {
-        let picker = Picker("기기", selection: $destination) {
+        let picker = Picker(lang("Device"), selection: $destination) {
           ForEach(Platform.allCases, id: \.self) { platform in
-            Text("사용 가능한 첫 \(platform.title) 기기").tag(platform.rawValue)
+            Text(lang("First available \(platform.title) device")).tag(platform.rawValue)
           }
           Divider()
           ForEach(devices, id: \.key) { device in
@@ -49,7 +52,7 @@ struct BookingSheet: View {
             Text(device.name == suffix ? name : "\(name) — \(suffix)").tag(device.key)
           }
           if platform == nil {
-            Text("기기를 다시 선택하세요")
+            Text(lang("Select a device again"))
               .tag(destination)
               .disabled(true)
           }
@@ -61,40 +64,60 @@ struct BookingSheet: View {
           picker
         }
 
-        TextField("작업 이름", text: $owner, prompt: Text("예: 결제 화면 확인"))
+        TextField(lang("Task name"), text: $owner, prompt: Text(lang("e.g. Test checkout")))
           .focused($editingOwner)
 
-        LabeledContent("사용 시간") {
+        LabeledContent {
           VStack(alignment: .leading, spacing: StandDesign.Space.related) {
             HStack(spacing: StandDesign.Space.related) {
               ControlGroup {
                 ForEach([5, 15, 30, 60], id: \.self) { value in
-                  Button("\(value)분") { minutes.text = String(value) }
+                  Button(String(value)) { minutes.text = String(value) }
+                    .accessibilityLabel(lang("\(value) min"))
                 }
               }
               Spacer(minLength: 0)
-              NumberField(label: "사용 시간", input: $minutes, unit: "분")
+              NumberField(label: lang("Duration"), input: $minutes, unit: lang("min"))
             }
             let guidance =
               if let platform, model.board.settings.limit(platform) == 0 {
-                Text("\(platform.title) 신규 배정이 중지되어 있습니다. 상한이 변경될 때까지 최대 30분 기다립니다.")
+                Text(
+                  lang(
+                    "New \(platform.title) assignments are paused. Your request will wait up to 30 minutes for the limit to change."
+                  )
+                )
               } else if device != nil {
-                Text("지정한 기기만 최대 30분 기다립니다. 배정된 시점부터 사용 시간이 시작됩니다.")
+                Text(
+                  lang(
+                    "Wait up to 30 minutes for this device only. Your time starts when it’s assigned."
+                  )
+                )
               } else {
-                Text("빈 기기가 없으면 상한 안에서 새로 만듭니다. 최대 30분 기다리며, 사용 시간은 배정 시점부터 계산합니다.")
+                Text(
+                  lang(
+                    "If none are free, a device is created within the limit. The wait is up to 30 minutes. Your time starts when a device is assigned."
+                  )
+                )
               }
             if minutes.value == nil {
               ZStack(alignment: .topLeading) {
                 guidance
                   .standNote()
                   .hidden()
-                Text("사용 시간은 1~1440 사이의 정수로 입력하세요.").standNote(color: StandDesign.alert)
+                Text(
+                  lang(
+                    "Enter a whole number from \(Order.minuteRange.lowerBound) to \(Order.minuteRange.upperBound)."
+                  )
+                )
+                .standNote(color: StandDesign.alert)
               }
             } else {
               guidance
                 .standNote()
             }
           }
+        } label: {
+          Text(lang("Duration")).fixedSize()
         }
       }
       .formStyle(.columns)
@@ -112,14 +135,14 @@ struct BookingSheet: View {
     .interactiveDismissDisabled(model.saving)
     .toolbar {
       ToolbarItem(placement: .cancellationAction) {
-        Button("취소", role: .cancel) {
+        Button(lang("Cancel"), role: .cancel) {
           if !model.saving { dismiss() }
         }
         .keyboardShortcut(.cancelAction)
         .disabled(model.saving)
       }
       ToolbarItem(placement: .confirmationAction) {
-        Button(shouldWait ? "대기 신청" : "예약 요청") {
+        Button(shouldWait ? lang("Join Queue") : lang("Reserve")) {
           guard let platform, let minutes = minutes.value else { return }
           var order = Order(platform, device: device?.key, owner: owner, source: .app)
           order.duration = minutes * 60

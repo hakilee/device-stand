@@ -2,16 +2,22 @@ import DeviceStandCore
 import SwiftUI
 
 struct SettingsPage: View {
-  enum Tab: String, CaseIterable {
-    case general = "일반"
-    case devices = "기기"
-    case queue = "대기열"
+  enum Tab: CaseIterable {
+    case general, devices, queue
 
-    var subtitle: String {
+    func title(in lang: AppLanguage) -> String {
       switch self {
-      case .general: "변경 사항은 이 Mac에 바로 적용됩니다."
-      case .devices: "앱과 CLI가 같은 기기 상한을 사용합니다."
-      case .queue: "기기가 비었을 때 먼저 배정할 작업을 정합니다."
+      case .general: lang("General")
+      case .devices: lang("Devices")
+      case .queue: lang("Queue")
+      }
+    }
+
+    func subtitle(in lang: AppLanguage) -> String {
+      switch self {
+      case .general: lang("Changes take effect immediately on this Mac.")
+      case .devices: lang("The app and CLI share the same device limits.")
+      case .queue: lang("Choose which task gets the next available device.")
       }
     }
   }
@@ -51,6 +57,7 @@ struct SettingsPage: View {
     }
   }
 
+  @Environment(\.appLanguage) private var lang
   let model: Dashboard
   @Binding var editor: Editor
   @Binding var showInMenuBar: Bool
@@ -76,25 +83,27 @@ struct SettingsPage: View {
     let ios = number($editor.iosLimit, saved: settings.iosLimit, in: 0...Int.max)
     let android = number($editor.androidLimit, saved: settings.androidLimit, in: 0...Int.max)
     return Group {
-      StandCard(title: "플랫폼별 상한") {
+      StandCard(title: lang("Device Limits")) {
         count(
-          "iOS 시뮬레이터",
+          lang("iOS Simulators"),
           symbol: Platform.ios.symbol,
           input: ios,
-          unit: "대",
-          detail: "등록된 기기 \(model.board.deviceCount(.ios))대"
+          unit: lang.deviceUnit,
+          detail: lang("Registered: \(model.board.deviceCount(.ios))")
         )
         .modifier(ListRow(first: true))
         count(
-          "Android 에뮬레이터",
+          lang("Android Emulators"),
           symbol: Platform.android.symbol,
           input: android,
-          unit: "대",
-          detail: "등록된 기기 \(model.board.deviceCount(.android))대"
+          unit: lang.deviceUnit,
+          detail: lang("Registered: \(model.board.deviceCount(.android))")
         )
         .modifier(ListRow(first: false))
         Text(
-          "꺼진 기기도 상한에 포함됩니다. 0대로 설정하면 기존 기기와 예약은 유지하고 새 배정만 중지합니다. 새 iOS 기기는 처음 한 번만 자동으로 부팅합니다."
+          lang(
+            "Powered-off devices count toward the limit. Set it to 0 to pause new assignments without affecting existing devices or reservations. New iOS simulators start automatically once for registration."
+          )
         )
         .standNote()
         .padding(.vertical, StandDesign.Space.related)
@@ -123,36 +132,41 @@ struct SettingsPage: View {
     let bypasses = number($editor.maxBypasses, saved: settings.maxBypasses, in: 1...Int.max)
     let balanced = policy.wrappedValue == .balanced
     return Group {
-      StandCard(title: "배정 순서") {
+      StandCard(title: lang("Scheduling")) {
         HStack(spacing: StandDesign.Space.related) {
           RowLabel(
             symbol: "arrow.up.arrow.down",
-            title: "우선순위",
-            detail: balanced ? "사용 시간이 짧은 작업부터 배정합니다." : "먼저 요청한 작업부터 배정합니다."
+            title: lang("Priority"),
+            detail: balanced
+              ? lang("Shorter tasks go first.") : lang("Requests are handled in order.")
           )
-          StandSegments(title: "배정 순서", selection: policy, label: \.title)
+          StandSegments(title: lang("Scheduling"), selection: policy) { $0.title(in: lang) }
         }
         .modifier(ListRow(first: true))
         if balanced {
           count(
-            "대기 보호 시간",
+            lang("Wait threshold"),
             symbol: "clock",
             input: minutes,
-            unit: "분",
-            detail: "이 시간 이상 기다린 작업을 우선합니다."
+            unit: lang("min"),
+            detail: lang("Tasks get priority after this wait.")
           )
           .modifier(ListRow(first: false))
           count(
-            "허용할 추월 횟수",
+            lang("Maximum skips"),
             symbol: "arrow.turn.up.right",
             input: bypasses,
-            unit: "회",
-            detail: "뒤에 온 작업이 먼저 배정될 수 있는 횟수입니다."
+            unit: lang.skipUnit,
+            detail: lang("How often a newer task can go first.")
           )
           .modifier(ListRow(first: false))
-          Text("두 조건 중 하나라도 충족한 작업을 먼저 배정합니다. 보호받는 작업끼리는 접수순입니다.")
-            .standNote()
-            .padding(.vertical, StandDesign.Space.related)
+          Text(
+            lang(
+              "Once either threshold is reached, the task gets priority. Priority tasks run in the order they arrived."
+            )
+          )
+          .standNote()
+          .padding(.vertical, StandDesign.Space.related)
         }
       }
       actions(
@@ -184,15 +198,15 @@ struct SettingsPage: View {
     _ title: String,
     symbol: String,
     input: Binding<NumberInput>,
-    unit: String,
+    unit: String?,
     detail: String
   ) -> some View {
     let range = input.wrappedValue.range
     let invalid = input.wrappedValue.value == nil
     let error =
       range.upperBound == Int.max
-      ? "\(range.lowerBound) 이상의 정수를 입력하세요."
-      : "\(range.lowerBound)~\(range.upperBound) 사이의 정수를 입력하세요."
+      ? lang("Enter a whole number of at least \(range.lowerBound).")
+      : lang("Enter a whole number from \(range.lowerBound) to \(range.upperBound).")
     return HStack(spacing: StandDesign.Space.related) {
       RowLabel(
         symbol: symbol,
@@ -206,12 +220,12 @@ struct SettingsPage: View {
 
   private func actions(changed: Bool, valid: Bool, restore: @escaping () -> Void) -> some View {
     HStack(spacing: StandDesign.Space.related) {
-      Button("기본값 복원", action: restore)
+      Button(lang("Restore Defaults"), action: restore)
       Spacer()
       if changed {
-        Button("되돌리기") { editor.discard(editor.tab) }
+        Button(lang("Revert")) { editor.discard(editor.tab) }
       }
-      Button("저장") {
+      Button(lang("Save")) {
         Task { [draft = editor] in
           let saved = await model.submit {
             try Stand.configure(draft.apply)
@@ -223,6 +237,26 @@ struct SettingsPage: View {
       .tint(StandDesign.ink)
       .keyboardShortcut("s")
       .disabled(!valid || !changed)
+    }
+  }
+}
+
+extension AppLanguage {
+  fileprivate var deviceUnit: String? {
+    switch self {
+    case .korean: "대"
+    case .japanese, .simplifiedChinese: "台"
+    case .traditionalChinese: "部"
+    default: nil
+    }
+  }
+
+  fileprivate var skipUnit: String? {
+    switch self {
+    case .korean: "회"
+    case .japanese: "回"
+    case .simplifiedChinese, .traditionalChinese: "次"
+    default: nil
     }
   }
 }

@@ -4,6 +4,17 @@ import SwiftOperators
 import SwiftParser
 import SwiftSyntax
 
+let messages = try PropertyListDecoder()
+  .decode(
+    [String: String].self,
+    from: Data(
+      contentsOf: URL(
+        fileURLWithPath: "Sources/DeviceStandCore/Resources/en.lproj/Localizable.strings"
+      )
+    )
+  )
+let messageKeys = Set(messages.keys.map { $0.replacingOccurrences(of: "%lld", with: "%@") })
+
 final class DesignLint: SyntaxVisitor {
   private let source: SourceLocationConverter
   private let app: Bool
@@ -55,6 +66,15 @@ final class DesignLint: SyntaxVisitor {
   }
 
   override func visit(_ call: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    if ["lang", "AppLanguage.current"].contains(call.calledExpression.trimmedDescription),
+      let literal = call.arguments.first?.expression.as(StringLiteralExprSyntax.self)
+    {
+      let key = literal.segments.map { $0.as(StringSegmentSyntax.self)?.content.text ?? "%@" }
+        .joined()
+      if !messageKeys.contains(key) {
+        report(literal.positionAfterSkippingLeadingTrivia, "Missing localization: \(key)")
+      }
+    }
     guard app else { return .visitChildren }
     let member = call.calledExpression.as(MemberAccessExprSyntax.self)
     let name = member?.declName.baseName.text ?? call.calledExpression.trimmedDescription
