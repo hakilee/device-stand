@@ -44,17 +44,18 @@ package enum AppLanguage: String, CaseIterable, Sendable {
     Locale(identifier: rawValue)
   }
 
-  private static let bundles = Dictionary(
-    uniqueKeysWithValues: allCases.compactMap { language -> (Self, Bundle)? in
-      guard let url = Bundle.module.url(forResource: language.rawValue, withExtension: "lproj"),
-        let bundle = Bundle(url: url)
-      else { return nil }
-      return (language, bundle)
+  private static let bundles: [String: Bundle] = {
+    let resources =
+      Bundle.main.url(forResource: "DeviceStand_DeviceStandCore", withExtension: "bundle")
+      .flatMap(Bundle.init(url:)) ?? Bundle.module
+    let folders = resources.urls(forResourcesWithExtension: "lproj", subdirectory: nil) ?? []
+    return folders.reduce(into: [:]) { bundles, url in
+      bundles[url.deletingPathExtension().lastPathComponent.lowercased()] = Bundle(url: url)
     }
-  )
+  }()
 
   package func callAsFunction(_ value: String.LocalizationValue) -> String {
-    String(localized: value, bundle: Self.bundles[self], locale: locale)
+    String(localized: value, bundle: Self.bundles[rawValue.lowercased()], locale: locale)
   }
 
   package func time(_ date: Date, style: Date.FormatStyle.TimeStyle = .standard) -> String {

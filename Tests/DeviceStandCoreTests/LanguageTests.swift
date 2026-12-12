@@ -24,6 +24,7 @@ struct LanguageTests {
     #expect(AppLanguage.japanese("Available: \(available) of \(total)") == "5 台中 2 台が利用可能")
     #expect(AppLanguage.simplifiedChinese("All Devices") == "所有设备")
     #expect(AppLanguage.traditionalChinese("All Devices") == "所有裝置")
+    #expect(AppLanguage.portuguese("All Devices") == "Todos os dispositivos")
     let name = "UI 100% %@"
     #expect(AppLanguage.korean("In Use") == "사용 중")
     #expect(AppLanguage.german("In use by \(name)") == "Wird von UI 100% %@ verwendet")
@@ -36,8 +37,13 @@ struct LanguageTests {
 
   @Test func everyLanguageIncludesAllMessagesAndFormatArguments() throws {
     func strings(_ language: AppLanguage) throws -> [String: String] {
+      let localization = try #require(
+        Bundle.module.localizations.first {
+          $0.caseInsensitiveCompare(language.rawValue) == .orderedSame
+        }
+      )
       let folder = try #require(
-        Bundle.module.url(forResource: language.rawValue, withExtension: "lproj")
+        Bundle.module.url(forResource: localization, withExtension: "lproj")
       )
       let data = try Data(contentsOf: folder.appendingPathComponent("Localizable.strings"))
       return try PropertyListDecoder().decode([String: String].self, from: data)
