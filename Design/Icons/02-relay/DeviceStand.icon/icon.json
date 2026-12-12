@@ -1,0 +1,41 @@
+{
+  "fill": {
+    "solid": "extended-srgb:0.968,0.968,0.968,1"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "Ink.svg",
+          "name": "Ink",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "extended-srgb:0.969,0.969,0.969,1"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "Paper.svg",
+          "name": "Paper"
+        }
+      ],
+      "name": "Foreground",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.1
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

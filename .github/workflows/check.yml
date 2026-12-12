@@ -1,0 +1,55 @@
+name: Check
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+      - run: ./scripts/lint.sh
+      - run: swift test
+      - run: swift test -c release
+      - name: Verify the app, CLI and opt-in guidance in a temporary home
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          export HOME="$temp"
+          mkdir -p "$HOME/.codex"
+          printf '%s\n' '## DeviceStand · shared local simulators' 'Local instructions' > "$temp/expected"
+          cp "$temp/expected" "$HOME/.codex/AGENTS.md"
+          ./scripts/install.sh --guides
+          codesign --verify --strict "$HOME/Applications/DeviceStand.app"
+          "$HOME/.local/bin/devicestand" --help
+          cmp "$temp/expected" "$HOME/.codex/AGENTS.md"
+          guide="$HOME/.claude/CLAUDE.md"
+          grep -Fq 'acquire <ios|android> --minutes <estimate> --json' "$guide"
+          grep -Fq 'device_open' "$guide"
+          grep -Fq 'device_close' "$guide"
+          grep -Fq 'release' "$guide"
+          test "$(grep -c '^## DeviceStand ' "$guide")" -eq 1
+          if grep -Fq 'install.sh' "$guide"; then exit 1; fi
+          cp "$guide" "$temp/fresh"
+          {
+            printf 'Before\n'
+            cat "$temp/fresh"
+            printf 'After\n'
+          } > "$temp/updated"
+          printf '%s\n' 'Before' '<!-- devicestand:start -->' '## DeviceStand · shared local simulators' \
+            '' 'Old guidance' '<!-- devicestand:end -->' 'After' > "$guide"
+          chmod 600 "$guide"
+          ./scripts/install.sh --guides-only
+          cmp "$temp/updated" "$guide"
+          test "$(stat -f '%Lp' "$guide")" = 600
+          ./scripts/install.sh --guides-only
+          cmp "$temp/updated" "$guide"
+          cmp "$temp/expected" "$HOME/.codex/AGENTS.md"
+          printf '<!-- devicestand:start -->\n' >> "$guide"
+          cp "$guide" "$temp/malformed"
+          rm "$HOME/.codex/AGENTS.md"
+          if ./scripts/install.sh --guides-only; then exit 1; fi
+          cmp "$temp/malformed" "$guide"
+          test ! -e "$HOME/.codex/AGENTS.md"
