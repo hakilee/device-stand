@@ -352,6 +352,39 @@ struct QueueTests {
     #expect(try store.read(query).records.isEmpty)
   }
 
+  @Test func reclaimListsOnlyUnusedDevicesWithAKnownLastReservation() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    var board = Board()
+    board.inventory.devices = [phone]
+    let request = ticket("owner")
+    board.requests = [request]
+    board.admit(caller: request.id, now: now)
+    #expect(board.idleDevices(before: .distantFuture, lastUse: ["ios/Phone": now]).isEmpty)
+    let end = now.addingTimeInterval(5)
+    try board.change(id: request.id, source: .acquire, extend: nil, now: end)
+    #expect(board.idleDevices(before: now, lastUse: ["ios/Phone": .distantPast]).isEmpty)
+    #expect(board.idleDevices(before: end, lastUse: [:]).map(\.device) == [phone])
+    try board.persist(to: directory.appendingPathComponent("queue.json"), replacing: Board())
+    let lastUse = try HistoryStore(directory: directory).lastUse()
+    #expect(board.idleDevices(before: end, lastUse: lastUse).map(\.idleSince) == [end])
+    #expect(board.idleDevices(before: now, lastUse: lastUse).isEmpty)
+    #expect(board.idleDevices(before: end, lastUse: [:]).isEmpty)
+
+    var changed = board
+    changed.requests = [ticket("waiter", start: Date())]
+    #expect(changed.idleDevices(before: end, lastUse: lastUse).isEmpty)
+    changed = board
+    changed.inventory.devices[0].blocker = "live-owner"
+    #expect(changed.idleDevices(before: end, lastUse: lastUse).isEmpty)
+    let twin = Device(platform: .ios, id: "c", name: "Phone", version: "iOS", booted: false)
+    changed.inventory.devices = [phone, twin]
+    #expect(changed.idleDevices(before: end, lastUse: lastUse).isEmpty)
+    changed.inventory.devices = [twin]
+    #expect(changed.idleDevices(before: end, lastUse: lastUse).isEmpty)
+  }
+
   @Test func archiveFailureDoesNotHoldADeviceAndReplayingDoesNotDuplicateHistory() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let file = directory.appendingPathComponent("queue.json")

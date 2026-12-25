@@ -190,3 +190,7 @@
 "Couldn’t save reservation history. Will retry on the next refresh." = "Не удалось сохранить историю. Повтор при следующем обновлении.";
 "Reservation not found. It was released, expired or the key is incorrect." = "Бронь не найдена. Устройство уже вернули, срок истёк или ключ неверен.";
 "Only timed reservations can be extended, by 1–86400 seconds." = "Продлить можно только бронь на заданное время — на 1–86400 с.";
+"reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down." = "reclaim показывает работающие устройства без брони и сеанса с момента окончания последней брони. Добавьте --apply, чтобы выключить их.";
+"No idle devices." = "Нет простаивающих устройств.";
+"Idle since %@" = "Простаивает с %@";
+"Shut down" = "Остановлено";

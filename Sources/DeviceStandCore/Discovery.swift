@@ -337,6 +337,19 @@ struct Discovery {
     }
   }
 
+  func shutDown(_ device: Device) throws {
+    switch device.platform {
+    case .ios:
+      _ = try output("/usr/bin/xcrun", ["simctl", "shutdown", device.id], creating: true)
+    case .android:
+      _ = try output(
+        sdk + "/platform-tools/adb",
+        ["-s", device.id, "emu", "kill"],
+        creating: true
+      )
+    }
+  }
+
   func scan() -> Inventory {
     var result = Inventory()
     result.failedPlatforms = []

@@ -190,3 +190,7 @@
 "Couldn’t save reservation history. Will retry on the next refresh." = "無法儲存預約紀錄，下次重新整理時會再試一次。";
 "Reservation not found. It was released, expired or the key is incorrect." = "找不到預約。可能已歸還、已到期或金鑰不正確。";
 "Only timed reservations can be extended, by 1–86400 seconds." = "只有限時預約能延長，延長時間為 1 到 86400 秒。";
+"reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down." = "reclaim 會列出上次預約結束後沒有預約或工作階段的執行中裝置。加上 --apply 可將其關機。";
+"No idle devices." = "沒有閒置裝置。";
+"Idle since %@" = "自 %@ 起閒置";
+"Shut down" = "已關閉";

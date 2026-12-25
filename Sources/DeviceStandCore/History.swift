@@ -15,6 +15,8 @@ package struct CompletedReservation: Codable, Identifiable, Equatable, Sendable 
   package let endedAt: Date
   package let reason: Reason
 
+  var deviceKey: String { platform.rawValue + "/" + deviceName }
+
   init(request: Request, lease: Reservation, now: Date) {
     id = UUID()
     owner = request.owner
@@ -129,6 +131,29 @@ final class HistoryStore {
     } catch {
       sqlite3_exec(database, "ROLLBACK", nil, nil, nil)
       throw error
+    }
+  }
+
+  func lastUse() throws -> [String: Date] {
+    try statement(
+      """
+      SELECT platform || '/' || json_extract(record, '$.deviceName'), max(ended)
+      FROM completions GROUP BY 1
+      """,
+      values: []
+    ) { select in
+      var result: [String: Date] = [:]
+      var status = sqlite3_step(select)
+      while status == SQLITE_ROW {
+        if let key = sqlite3_column_text(select, 0) {
+          result[String(cString: key)] = Date(
+            timeIntervalSinceReferenceDate: sqlite3_column_double(select, 1)
+          )
+        }
+        status = sqlite3_step(select)
+      }
+      guard status == SQLITE_DONE else { throw failure }
+      return result
     }
   }
 

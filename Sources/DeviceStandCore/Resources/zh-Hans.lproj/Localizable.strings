@@ -190,3 +190,7 @@
 "Couldn’t save reservation history. Will retry on the next refresh." = "无法保存预约记录，下次刷新时将重试。";
 "Reservation not found. It was released, expired or the key is incorrect." = "找不到预约。可能已归还、已到期或密钥不正确。";
 "Only timed reservations can be extended, by 1–86400 seconds." = "只能延长限时预约，延长时间为 1 至 86400 秒。";
+"reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down." = "reclaim 列出上次预约结束后没有预约或会话的运行中设备。添加 --apply 可将其关机。";
+"No idle devices." = "没有空闲设备。";
+"Idle since %@" = "自 %@ 起空闲";
+"Shut down" = "已关闭";
