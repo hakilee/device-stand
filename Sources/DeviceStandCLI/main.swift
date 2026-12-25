@@ -14,6 +14,7 @@ private let usage = """
     devicestand renew <LEASE> [--minutes MIN | --ttl SEC] [--json]
     devicestand release <LEASE> [--json]
     devicestand run ios|android [OPTIONS] -- <COMMAND> [ARGS ...]
+    devicestand reclaim [--idle-minutes MIN] [--apply] [--json]
 
   \(lang("Options"))
     --device ID|NAME   \(lang("Select an existing device. Default: first available."))
@@ -30,6 +31,7 @@ private let usage = """
 
   \(lang("For multiple steps, use acquire, open and close your host session, then use release."))
   \(lang("For one command, run releases the device automatically. Press Ctrl+C to stop waiting."))
+  \(lang("reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down."))
   \(lang("New devices are created within the limit. Only new iOS simulators boot once for registration."))
   """
 
@@ -160,7 +162,8 @@ private func main() throws {
     return
   }
   let invalid = StandError(lang("For usage, run devicestand --help."), code: EX_USAGE)
-  guard ["status", "config", "acquire", "run", "renew", "release"].contains(action) else {
+  guard ["status", "config", "acquire", "run", "renew", "release", "reclaim"].contains(action)
+  else {
     throw invalid
   }
   var json = false
@@ -193,6 +196,34 @@ private func main() throws {
     if settings.policy == .balanced {
       print(settings.prioritySummary(in: lang))
     }
+    return
+  }
+  if action == "reclaim" {
+    var idleMinutes = 60
+    var apply = false
+    while let option = args.popFirst() {
+      switch option {
+      case "--json": json = true
+      case "--apply": apply = true
+      case "--idle-minutes":
+        guard let minutes = args.popFirst().flatMap(Int.init), Order.minuteRange.contains(minutes)
+        else { throw invalid }
+        idleMinutes = minutes
+      default: throw invalid
+      }
+    }
+    let idle = try Stand.reclaim(idleMinutes: idleMinutes, apply: apply)
+    if json {
+      try printJSON(idle)
+    } else if idle.isEmpty {
+      print(lang("No idle devices."))
+    }
+    for entry in idle where !json {
+      let since = lang("Idle since \(entry.idleSince.formatted(.dateTime.locale(lang.locale)))")
+      let state = entry.error ?? lang(entry.stopped ? "Shut down" : "Running")
+      print("\(entry.device.platform.title)  \(entry.device.name)  \(state) · \(since)")
+    }
+    if idle.contains(where: { $0.error != nil }) { exit(1) }
     return
   }
   let target = action == "status" ? nil : args.popFirst()

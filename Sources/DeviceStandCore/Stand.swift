@@ -256,6 +256,28 @@ package enum Stand {
     .value
   }
 
+  package static func reclaim(idleMinutes: Int, apply: Bool) throws -> [IdleDevice] {
+    let lastUse = try HistoryStore(directory: directory()).lastUse()
+    return try transaction(.force) { board, now in
+      var idle = board.idleDevices(
+        before: now.addingTimeInterval(-Double(idleMinutes) * 60),
+        lastUse: lastUse
+      )
+      guard apply else { return idle }
+      for index in idle.indices {
+        do {
+          try Discovery().shutDown(idle[index].device)
+          idle[index].stopped = true
+        } catch {
+          idle[index].error = error.localizedDescription
+        }
+      }
+      board.inventory.checkedAt = .distantPast
+      return idle
+    }
+    .value
+  }
+
   package static func changeManual(id: String, extend: Int? = nil) throws {
     try transaction(.none) { board, now in
       try board.change(id: id, source: .app, extend: extend, now: now)

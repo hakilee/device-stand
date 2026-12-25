@@ -190,3 +190,7 @@
 "Couldn’t save reservation history. Will retry on the next refresh." = "No se pudo guardar el historial. Se reintentará en la próxima actualización.";
 "Reservation not found. It was released, expired or the key is incorrect." = "No se encontró la reserva. Ya se liberó, ha caducado o la clave no es válida.";
 "Only timed reservations can be extended, by 1–86400 seconds." = "Solo las reservas con duración fija pueden ampliarse entre 1 y 86400 s.";
+"reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down." = "reclaim muestra los dispositivos en ejecución sin reserva ni sesión desde que terminó su última reserva. Añade --apply para apagarlos.";
+"No idle devices." = "No hay dispositivos inactivos.";
+"Idle since %@" = "Inactivo desde %@";
+"Shut down" = "Apagado ahora";

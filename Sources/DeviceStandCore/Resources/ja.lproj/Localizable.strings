@@ -190,3 +190,7 @@
 "Couldn’t save reservation history. Will retry on the next refresh." = "予約履歴を保存できません。次回の更新時に再試行します。";
 "Reservation not found. It was released, expired or the key is incorrect." = "予約が見つかりません。解放済み、期限切れ、またはキーが正しくありません。";
 "Only timed reservations can be extended, by 1–86400 seconds." = "時間指定の予約のみ、1〜86400秒延長できます。";
+"reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down." = "reclaim は、最後の予約が終わってから予約もセッションもない起動中のデバイスを表示します。--apply を付けると停止します。";
+"No idle devices." = "アイドル状態のデバイスはありません。";
+"Idle since %@" = "%@ からアイドル";
+"Shut down" = "停止済み";

@@ -190,3 +190,7 @@
 "Couldn’t save reservation history. Will retry on the next refresh." = "Couldn’t save reservation history. Will retry on the next refresh.";
 "Reservation not found. It was released, expired or the key is incorrect." = "Reservation not found. It was released, expired or the key is incorrect.";
 "Only timed reservations can be extended, by 1–86400 seconds." = "Only timed reservations can be extended, by 1–86400 seconds.";
+"reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down." = "reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down.";
+"No idle devices." = "No idle devices.";
+"Idle since %@" = "Idle since %@";
+"Shut down" = "Shut down";

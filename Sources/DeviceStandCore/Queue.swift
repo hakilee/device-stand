@@ -203,6 +203,13 @@ package struct Request: Codable, Identifiable, Equatable, Sendable {
   }
 }
 
+package struct IdleDevice: Encodable, Equatable, Sendable {
+  package let device: Device
+  package let idleSince: Date
+  package var stopped = false
+  package var error: String?
+}
+
 package struct Board: Codable, Equatable, Sendable {
   package var inventory = Inventory()
   package var requests: [Request] = []
@@ -266,6 +273,22 @@ package struct Board: Codable, Equatable, Sendable {
 
   package func holder(of device: Device) -> Request? {
     requests.first { $0.reservation?.covers(device) == true }
+  }
+
+  func idleDevices(before cutoff: Date, lastUse: [String: Date]) -> [IdleDevice] {
+    var used = lastUse
+    for entry in pendingHistory ?? [] {
+      used[entry.deviceKey] = max(entry.endedAt, used[entry.deviceKey] ?? .distantPast)
+    }
+    return inventory.devices.compactMap { device in
+      guard device.booted, device.blocker == nil, holder(of: device) == nil,
+        !waiting.contains(where: { $0.matches(device) }),
+        inventory.devices.filter({ $0.platform == device.platform && $0.name == device.name })
+          .count == 1,
+        let end = used[device.platform.rawValue + "/" + device.name], end <= cutoff
+      else { return nil }
+      return IdleDevice(device: device, idleSince: end)
+    }
   }
 
   private mutating func finish(at index: Int, now: Date) {

@@ -190,3 +190,7 @@
 "Couldn’t save reservation history. Will retry on the next refresh." = "완료 내역을 저장하지 못했습니다. 다음 갱신에서 다시 시도합니다.";
 "Reservation not found. It was released, expired or the key is incorrect." = "예약을 찾을 수 없습니다. 이미 반납했거나 시간이 만료됐거나 키가 올바르지 않습니다.";
 "Only timed reservations can be extended, by 1–86400 seconds." = "시간제 예약만 1~86400초 연장할 수 있습니다.";
+"reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down." = "reclaim은 마지막 예약이 끝난 뒤 예약과 세션이 없는 실행 중 기기를 표시합니다. --apply를 추가하면 종료합니다.";
+"No idle devices." = "유휴 기기가 없습니다.";
+"Idle since %@" = "%@부터 유휴";
+"Shut down" = "종료됨";
