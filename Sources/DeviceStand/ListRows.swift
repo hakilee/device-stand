@@ -6,6 +6,7 @@ struct DeviceRow: View {
   let device: Device
   let holder: Request?
   let atLimit: Bool
+  let remote: RemoteHost?
   let book: () -> Void
   @State private var hovering = false
   @State private var confirmation: String?
@@ -67,12 +68,13 @@ struct DeviceRow: View {
       .onHover { hovering = $0 }
       .accessibilityLabel("\(name), \(detail), \(status.text), \(actionTitle)")
       .help("\(name) \(actionTitle)\n\(detail)\n\(device.id)")
-      Menu {
+      let more = Menu {
         Button(lang("Copy Device ID")) { copy(device.id, message: lang("Device ID copied")) }
         Button(lang("Copy Reservation Command")) {
           let target = device.key.replacingOccurrences(of: "'", with: "'\\''")
           copy(
-            "devicestand acquire \(device.platform.rawValue) --minutes 10"
+            "devicestand" + (remote.map { " --host \($0.sshAlias)" } ?? "")
+              + " acquire \(device.platform.rawValue) --minutes 10"
               + " --device '\(target)' --json",
             message: lang("Reservation command copied")
           )
@@ -81,13 +83,16 @@ struct DeviceRow: View {
         Label(lang("Copy options for \(name)"), systemImage: "ellipsis")
           .labelStyle(.iconOnly)
           .font(StandDesign.TypeStyle.label)
-          .frame(width: StandDesign.Layout.accessory, height: StandDesign.Layout.accessory)
-          .contentShape(Rectangle())
       }
       .menuStyle(.borderlessButton)
       .menuIndicator(.hidden)
       .frame(width: StandDesign.Layout.accessory, height: StandDesign.Layout.accessory)
       .help(lang("Copy the device ID or reservation command for \(name)"))
+      if #available(macOS 26, *) {
+        more.glassEffect(.regular.interactive(), in: .circle)
+      } else {
+        more
+      }
     }
     .task(id: confirmation) {
       guard confirmation != nil else { return }
@@ -103,10 +108,11 @@ struct RequestRow: View {
   @Environment(\.appLanguage) private var lang
   let ticket: Request
   let model: Dashboard
+  let scope: Dashboard.DeviceScope
   let position: Int?
 
   var body: some View {
-    let target = model.board.inventory.devices.first { $0.key == ticket.target }
+    let target = scope.board.inventory.devices.first { $0.key == ticket.target }
     let name = (ticket.reservation?.device.name ?? target?.name ?? ticket.targetLabel).standLabel
     HStack(spacing: StandDesign.Space.related) {
       RowLabel(
@@ -117,7 +123,7 @@ struct RequestRow: View {
       .help("\(ticket.owner)\n\(name)")
       VStack(alignment: .leading, spacing: StandDesign.Layout.detailGap) {
         if let position {
-          let protected = ticket.protected(by: model.board.settings)
+          let protected = ticket.protected(by: scope.board.settings)
           StandBadge(
             text: protected ? lang("#\(position) Priority") : lang("#\(position)"),
             color: protected ? StandDesign.ink : StandDesign.busy
@@ -139,14 +145,20 @@ struct RequestRow: View {
         if ticket.source == .app {
           if ticket.reservation != nil {
             Button("+" + lang("\(15) min")) {
-              Task { _ = await model.submit { try Stand.changeManual(id: ticket.id, extend: 900) } }
+              Task {
+                _ = await model.submit(hostId: scope.id) {
+                  try Stand.changeManual(id: ticket.id, extend: 900)
+                }
+              }
             }
             .frame(minWidth: StandDesign.Layout.action)
             .accessibilityLabel(lang("Extend \(ticket.owner) by 15 minutes"))
           }
           let action = ticket.reservation == nil ? lang("Cancel") : lang("Release")
           Button(action) {
-            Task { _ = await model.submit { try Stand.changeManual(id: ticket.id) } }
+            Task {
+              _ = await model.submit(hostId: scope.id) { try Stand.changeManual(id: ticket.id) }
+            }
           }
           .frame(minWidth: StandDesign.Layout.accessory)
           .accessibilityLabel("\(ticket.owner) \(action)")

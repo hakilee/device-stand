@@ -4,6 +4,29 @@ struct Discovery {
   private let files = FileManager.default
   private let home = FileManager.default.homeDirectoryForCurrentUser
   private var environment = ProcessInfo.processInfo.environment
+  private let remote = RemoteHost.current
+
+  private func remoteOutput(_ command: String, _ arguments: [String]) throws -> Data {
+    guard let remote else {
+      throw StandError(AppLanguage.current("Remote device host is not configured."))
+    }
+    let quoted = arguments.map { "'" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+    return try output(
+      "/usr/bin/ssh",
+      [
+        "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "--", remote.alias,
+        #"""
+        export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH";
+        if [ -z "$ANDROID_HOME" ]; then
+          if [ -n "$ANDROID_SDK_ROOT" ]; then ANDROID_HOME="$ANDROID_SDK_ROOT";
+          elif [ "$(uname -s)" = Darwin ]; then ANDROID_HOME="$HOME/Library/Android/sdk";
+          else ANDROID_HOME="$HOME/Android/Sdk"; fi;
+        fi;
+        export ANDROID_HOME;
+        """# + " " + ([command] + quoted).joined(separator: " "),
+      ]
+    )
+  }
 
   private var sdk: String {
     environment["ANDROID_HOME"] ?? environment["ANDROID_SDK_ROOT"] ?? home.path
@@ -68,7 +91,9 @@ struct Discovery {
     let result = try JSONDecoder()
       .decode(
         Listing.self,
-        from: output("/usr/bin/xcrun", ["simctl", "list", "devices", "--json"])
+        from: remote == nil
+          ? output("/usr/bin/xcrun", ["simctl", "list", "devices", "--json"])
+          : remoteOutput("/usr/bin/xcrun", ["simctl", "list", "devices", "--json"])
       )
     for (runtime, simulators) in result.devices {
       guard let range = runtime.range(of: ".SimRuntime.iOS-") else { continue }
@@ -105,13 +130,19 @@ struct Discovery {
   }
 
   private func android() throws -> [Device] {
-    let adb = sdk + "/platform-tools/adb"
-    let emulator = sdk + "/emulator/emulator"
-    guard files.isExecutableFile(atPath: adb), files.isExecutableFile(atPath: emulator) else {
+    let adb = "/platform-tools/adb"
+    let emulator = "/emulator/emulator"
+    if remote == nil,
+      !files.isExecutableFile(atPath: sdk + adb) || !files.isExecutableFile(atPath: sdk + emulator)
+    {
       throw StandError(AppLanguage.current("Check adb and emulator in the Android SDK."))
     }
     func lines(_ path: String, _ args: [String]) throws -> [String] {
-      try String(decoding: output(path, args), as: UTF8.self)
+      let data =
+        try remote == nil
+        ? output(sdk + path, args)
+        : remoteOutput("\"$ANDROID_HOME\"" + path, args)
+      return String(decoding: data, as: UTF8.self)
         .split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
     }
     var names = Set(try lines(emulator, ["-list-avds"]))
@@ -209,6 +240,43 @@ struct Discovery {
   }
 
   private func ownership(_ inventory: inout Inventory) throws {
+    if let remote {
+      let reports = try remoteOutput(
+        #"""
+        sh -ec '
+        if ! command -v agent-device >/dev/null 2>&1; then
+          [ ! -d "$HOME/.agent-device/device-claims" ] || exit 1
+          [ ! -d "$HOME/.t3/userdata/device/agent-device" ] || exit 1
+          [ ! -d "$HOME/.t3/device/hosts" ] || exit 1
+          printf "standalone"
+          exit 0
+        fi
+        agent-device device status --json
+        printf "\036"
+        for state in "$HOME/.t3/userdata/device/agent-device" "$HOME/.t3/device/hosts/"*; do
+          [ -d "$state" ] || continue
+          AGENT_DEVICE_STATE_DIR="$state" agent-device device status --json
+          printf "\036"
+        done
+        '
+        """#,
+        []
+      )
+      if reports == Data("standalone".utf8) {
+        guard remote.t3HostId == nil else {
+          throw StandError(
+            AppLanguage.current(
+              "Install agent-device on the linked SSH host to check device ownership."
+            )
+          )
+        }
+        return
+      }
+      for report in reports.split(separator: 30) {
+        try JSONDecoder().decode(HostStatus.self, from: Data(report)).apply(to: &inventory.devices)
+      }
+      return
+    }
     let t3 =
       environment["T3CODE_HOME"].map { URL(fileURLWithPath: $0) }
       ?? home.appendingPathComponent(".t3")
@@ -243,6 +311,9 @@ struct Discovery {
   }
 
   func create(_ platform: Platform, inventory: Inventory) throws -> String {
+    guard remote == nil else {
+      throw StandError(AppLanguage.current("Remote hosts use existing virtual devices only."))
+    }
     let names = Set(inventory.devices.filter { $0.platform == platform }.map(\.name))
     func uniqueName(_ prefix: String) -> String {
       var number = names.count + 1
@@ -340,24 +411,39 @@ struct Discovery {
   func shutDown(_ device: Device) throws {
     switch device.platform {
     case .ios:
-      _ = try output("/usr/bin/xcrun", ["simctl", "shutdown", device.id], creating: true)
+      let arguments = ["simctl", "shutdown", device.id]
+      if remote != nil {
+        _ = try remoteOutput("/usr/bin/xcrun", arguments)
+      } else {
+        _ = try output("/usr/bin/xcrun", arguments, creating: true)
+      }
     case .android:
-      _ = try output(
-        sdk + "/platform-tools/adb",
-        ["-s", device.id, "emu", "kill"],
-        creating: true
-      )
+      let arguments = ["-s", device.id, "emu", "kill"]
+      if remote != nil {
+        _ = try remoteOutput("\"$ANDROID_HOME/platform-tools/adb\"", arguments)
+      } else {
+        _ = try output(sdk + "/platform-tools/adb", arguments, creating: true)
+      }
     }
   }
 
   func scan() -> Inventory {
     var result = Inventory()
     result.failedPlatforms = []
-    do { try ios(&result) } catch {
+    let remoteOS = remote == nil ? nil : try? remoteOutput("uname", ["-s"])
+    if remote != nil
+      && remoteOS.map({
+        String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+      }) != "Darwin"
+    {
       result.failedPlatforms?.append(.ios)
-      result.warnings.append(
-        AppLanguage.current("Couldn’t check iOS: \(error.localizedDescription)")
-      )
+    } else {
+      do { try ios(&result) } catch {
+        result.failedPlatforms?.append(.ios)
+        result.warnings.append(
+          AppLanguage.current("Couldn’t check iOS: \(error.localizedDescription)")
+        )
+      }
     }
     do { result.devices += try android() } catch {
       result.failedPlatforms?.append(.android)

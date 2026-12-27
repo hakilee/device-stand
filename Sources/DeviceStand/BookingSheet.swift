@@ -7,6 +7,7 @@ struct BookingSheet: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.appLanguage) private var lang
   @State private var failure: String?
+  @State private var hostId: String
   @State private var destination: String
   @State private var owner: String
   @State private var minutes = NumberInput(Order.defaultMinutes, in: Order.minuteRange)
@@ -14,6 +15,7 @@ struct BookingSheet: View {
 
   init(
     model: Dashboard,
+    hostId: String?,
     initial: String?,
     defaultOwner: String,
     onSubmitted: @escaping () -> Void
@@ -21,28 +23,46 @@ struct BookingSheet: View {
     self.model = model
     _owner = State(initialValue: defaultOwner)
     self.onSubmitted = onSubmitted
+    let selectedHost = hostId ?? (model.showingAllHosts ? "local" : model.hostId)
+    let scope = model.scope(for: selectedHost)
+    _hostId = State(initialValue: selectedHost)
     _destination = State(
-      initialValue: initial ?? model.board.inventory.devices.first?.platform.rawValue ?? "ios"
+      initialValue: initial ?? scope.platforms.first?.rawValue ?? "android"
     )
   }
 
-  private var devices: [Device] { model.board.inventory.devices }
+  private var scope: Dashboard.DeviceScope { model.scope(for: hostId) }
+  private var devices: [Device] { scope.board.inventory.devices }
   private var device: Device? { devices.first { $0.key == destination } }
   private var platform: Platform? { device?.platform ?? Platform(rawValue: destination) }
 
   private var shouldWait: Bool {
     guard let platform else { return false }
-    if model.board.availableSlots(platform) == 0 { return true }
+    if scope.board.availableSlots(platform) == 0 { return true }
     guard let device else { return false }
-    return device.blocker != nil || model.board.holder(of: device) != nil
+    return device.blocker != nil || scope.board.holder(of: device) != nil
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: StandDesign.Space.field) {
       Text(lang("Reserve a Device")).standHeading(.h1, font: StandDesign.TypeStyle.sheet)
       Form {
+        if model.showingAllHosts {
+          Picker(selection: $hostId) {
+            ForEach(model.deviceScopes) { option in
+              Text(option.name).tag(option.id)
+            }
+          } label: {
+            Image(systemName: "network")
+          }
+          .onChange(of: hostId) {
+            if !scope.platforms.contains(where: { $0.rawValue == destination }) {
+              destination = scope.platforms.first?.rawValue ?? "android"
+            }
+          }
+        }
         let picker = Picker(lang("Device"), selection: $destination) {
-          ForEach(Platform.allCases, id: \.self) { platform in
+          ForEach(scope.platforms, id: \.self) { platform in
             Text(lang("First available \(platform.title) device")).tag(platform.rawValue)
           }
           Divider()
@@ -80,13 +100,13 @@ struct BookingSheet: View {
               NumberField(label: lang("Duration"), input: $minutes, unit: lang("min"))
             }
             let guidance =
-              if let platform, model.board.settings.limit(platform) == 0 {
+              if let platform, scope.board.settings.limit(platform) == 0 {
                 Text(
                   lang(
                     "New \(platform.title) assignments are paused. Your request will wait up to 30 minutes for the limit to change."
                   )
                 )
-              } else if device != nil {
+              } else if device != nil || model.host != nil {
                 Text(
                   lang(
                     "Wait up to 30 minutes for this device only. Your time starts when it’s assigned."
@@ -146,8 +166,8 @@ struct BookingSheet: View {
           guard let platform, let minutes = minutes.value else { return }
           var order = Order(platform, device: device?.key, owner: owner, source: .app)
           order.duration = minutes * 60
-          Task { [order] in
-            let submitted = await model.submit(onFailure: { failure = $0 }) {
+          Task { [order, hostId] in
+            let submitted = await model.submit(hostId: hostId, onFailure: { failure = $0 }) {
               _ = try Stand.join(order)
             }
             if submitted {
@@ -159,7 +179,8 @@ struct BookingSheet: View {
         .tint(StandDesign.ink)
         .keyboardShortcut(.defaultAction)
         .disabled(
-          model.saving || minutes.value == nil || platform == nil
+          model.saving || scope.loading || scope.offline != nil || minutes.value == nil
+            || platform == nil
             || owner.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         )
       }

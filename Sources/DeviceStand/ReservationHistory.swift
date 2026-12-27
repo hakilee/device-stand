@@ -4,11 +4,14 @@ import SwiftUI
 struct ReservationHistory: View {
   @Environment(\.appLanguage) private var lang
   private struct Load: Equatable {
+    let host: RemoteHost?
     let query: HistoryQuery
     let revision: UUID?
     let attempt: Int
   }
 
+  let host: RemoteHost?
+  let hostBadge: StandHostBadge?
   let revision: UUID?
   let navigate: () -> Void
   @State private var query: HistoryQuery
@@ -17,17 +20,25 @@ struct ReservationHistory: View {
   @State private var attempt = 0
   @State private var expanded = true
 
-  init(revision: UUID?, preview: Bool, navigate: @escaping () -> Void) {
+  init(
+    host: RemoteHost?,
+    hostBadge: StandHostBadge?,
+    revision: UUID?,
+    preview: Bool,
+    navigate: @escaping () -> Void
+  ) {
+    self.host = host
+    self.hostBadge = hostBadge
     self.revision = revision
     self.navigate = navigate
     _query = State(initialValue: HistoryQuery(page: preview ? nil : 1))
   }
 
   var body: some View {
-    let load = Load(query: query, revision: revision, attempt: attempt)
+    let load = Load(host: host, query: query, revision: revision, attempt: attempt)
     Group {
       if query.page == nil {
-        StandCard(title: lang("Completed"), expanded: $expanded) {
+        StandCard(title: lang("Completed"), expanded: $expanded, hostBadge: hostBadge) {
           if let result { StandBadge(text: lang("\(result.total)")) }
         } content: {
           rows
@@ -46,7 +57,9 @@ struct ReservationHistory: View {
       do {
         let next =
           try await Task.detached(priority: .userInitiated) {
-            try Stand.history(load.query)
+            try RemoteHost.$current.withValue(load.host) {
+              try Stand.history(load.query)
+            }
           }
           .value
         guard !Task.isCancelled else { return }
@@ -64,7 +77,8 @@ struct ReservationHistory: View {
       PageHeading(
         title: lang("Reservation History"),
         subtitle: result.map { lang("Total: \($0.total)") }
-          ?? lang("Review completed reservations.")
+          ?? lang("Review completed reservations."),
+        hostBadge: hostBadge
       ) {
         Button(lang("Task Queue"), systemImage: "chevron.backward", action: navigate)
           .modifier(GlassAction())

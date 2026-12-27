@@ -7,7 +7,8 @@ private let defaults = PoolSettings()
 private let usage = """
   DeviceStand · \(lang("Local queue for iOS simulators and Android emulators"))
 
-    devicestand status [--json]
+    devicestand [--host SSH_ALIAS] status [--json]
+    devicestand status --all [--json]
     devicestand config [--ios N] [--android N] [--policy balanced|fifo]
                        [--aging-minutes MIN] [--max-bypasses N] [--json]
     devicestand acquire ios|android [OPTIONS] [--ttl SEC] [--json]
@@ -46,34 +47,35 @@ private func printJSON(_ value: some Encodable) throws {
   FileHandle.standardOutput.write(try encoder.encode(value) + Data([10]))
 }
 
+private struct HostReport: Encodable {
+  let host: String
+  let hostId: String
+  let devices: [Device]
+  let settings: PoolSettings
+  let availableSlots: [String: Int]
+  let protectedRequests: [String]
+  let requests: [Request]
+  let warnings: [String]
+  let checkedAt: Date
+
+  init(board: Board) {
+    let remote = RemoteHost.current
+    host = remote?.name ?? "local"
+    hostId = remote?.hostId ?? "local"
+    devices = board.inventory.devices
+    settings = board.settings
+    availableSlots = ["ios": board.availableSlots(.ios), "android": board.availableSlots(.android)]
+    protectedRequests = board.waiting.filter { $0.protected(by: board.settings) }.map(\.id)
+    requests = board.requests.filter { $0.reservation != nil } + board.waiting
+    warnings = board.warnings
+    checkedAt = board.inventory.checkedAt
+  }
+}
+
 private func status(json: Bool) throws {
   let board = try Stand.status(refresh: true)
   let waiting = board.waiting
-  if json {
-    struct Report: Encodable {
-      let devices: [Device]
-      let settings: PoolSettings
-      let availableSlots: [String: Int]
-      let protectedRequests: [String]
-      let requests: [Request]
-      let warnings: [String]
-      let checkedAt: Date
-    }
-    try printJSON(
-      Report(
-        devices: board.inventory.devices,
-        settings: board.settings,
-        availableSlots: [
-          "ios": board.availableSlots(.ios), "android": board.availableSlots(.android),
-        ],
-        protectedRequests: waiting.filter { $0.protected(by: board.settings) }.map(\.id),
-        requests: board.requests.filter { $0.reservation != nil } + waiting,
-        warnings: board.warnings,
-        checkedAt: board.inventory.checkedAt
-      )
-    )
-    return
-  }
+  if json { return try printJSON(HostReport(board: board)) }
   print(
     lang("Registered / limit") + "  iOS \(board.deviceCount(.ios))/\(board.settings.iosLimit)"
       + " · Android \(board.deviceCount(.android))/\(board.settings.androidLimit)"
@@ -126,17 +128,32 @@ private func status(json: Bool) throws {
 private func receipt(_ reservation: Reservation, key: String, json: Bool) throws {
   struct Receipt: Encodable {
     let lease: String
-    let hostId = "local"
+    let hostId: String?
+    let poolId: String?
+    let sshAlias: String?
     let device: Device
     let expiresAt: Date?
   }
   if json {
-    try printJSON(Receipt(lease: key, device: reservation.device, expiresAt: reservation.expiresAt))
+    let remote = RemoteHost.current
+    try printJSON(
+      Receipt(
+        lease: key,
+        hostId: remote == nil ? "local" : remote?.t3HostId,
+        poolId: remote?.hostId,
+        sshAlias: remote?.sshAlias,
+        device: reservation.device,
+        expiresAt: reservation.expiresAt
+      )
+    )
   } else {
-    print("\(reservation.device.name)  \(reservation.device.id)  (local)")
+    print(
+      "\(reservation.device.name)  \(reservation.device.id)  (\(RemoteHost.current?.name ?? "local"))"
+    )
     if let end = reservation.expiresAt { print(lang("Expires: \(lang.time(end))")) }
-    print(lang("Extend") + ": devicestand renew \(key)")
-    print(lang("Release") + ": devicestand release \(key)")
+    let cli = "devicestand" + (RemoteHost.current.map { " --host \($0.sshAlias)" } ?? "")
+    print(lang("Extend") + ": \(cli) renew \(key)")
+    print(lang("Release") + ": \(cli) release \(key)")
   }
 }
 
@@ -156,7 +173,27 @@ private func execute(_ command: String, argc: Int, on device: Device) throws -> 
 
 private func main() throws {
   var args = CommandLine.arguments.dropFirst()
+  if args.first == "--host" {
+    _ = args.popFirst()
+    guard let name = args.popFirst() else { throw StandError("Missing SSH host.", code: EX_USAGE) }
+    return try RemoteHost.$current.withValue(RemoteHost.load(name)) {
+      try run(args)
+    }
+  }
+  try run(args)
+}
+
+private func run(_ arguments: ArraySlice<String>) throws {
+  var args = arguments
   let action = args.popFirst() ?? "help"
+  if RemoteHost.current != nil
+    && !["status", "acquire", "renew", "release", "reclaim", "help"].contains(action)
+  {
+    throw StandError(
+      "For remote devices use status, acquire, renew, release or reclaim.",
+      code: EX_USAGE
+    )
+  }
   if ["help", "--help", "-h"].contains(action) || args.first == "--help" {
     print(usage)
     return
@@ -167,6 +204,31 @@ private func main() throws {
     throw invalid
   }
   var json = false
+  if action == "status", args.contains("--all") {
+    guard RemoteHost.current == nil,
+      args.filter({ $0 == "--all" }).count == 1,
+      args.allSatisfy({ ["--all", "--json"].contains($0) })
+    else { throw invalid }
+    let remotes = try RemoteHost.registered()
+    var reports = [HostReport(board: try Stand.status(refresh: true))]
+    for remote in remotes {
+      try RemoteHost.$current.withValue(remote) {
+        reports.append(HostReport(board: try Stand.status(refresh: true)))
+      }
+    }
+    if args.contains("--json") { return try printJSON(reports) }
+    for report in reports {
+      print(
+        "\(report.host): iOS \(report.availableSlots["ios", default: 0]) free / Android \(report.availableSlots["android", default: 0]) free"
+      )
+      for device in report.devices {
+        let state = device.booted ? lang("Running") : lang("Off")
+        print("  \(device.name) · \(state)")
+      }
+      for warning in report.warnings { print("! " + warning) }
+    }
+    return
+  }
   if action == "config" {
     let settings = try Stand.configure { settings in
       while let option = args.popFirst() {

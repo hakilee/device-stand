@@ -24,25 +24,28 @@ struct StandWindow: View {
   struct Booking: Equatable, Identifiable {
     let id = UUID()
     var device: String?
+    var hostId: String?
   }
 
   @Environment(\.appLanguage) private var lang
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let model: Dashboard
   @Binding var page: Page
   @Binding var booking: Booking?
   @Binding var showInMenuBar: Bool
   @State private var preferences = SettingsPage.Editor()
-  @State private var showingHistory = false
+  @State private var historyHostID: String?
   @State private var showQueueAfterBooking = false
   @AppStorage("sidebarWidth") private var sidebarWidth = StandDesign.Sidebar.defaultWidth
   @GestureState private var resizeOffset: CGFloat = 0
 
   private var board: Board { model.board }
-  private var platforms: [Platform] { page.platform.map { [$0] } ?? Platform.allCases }
   private var sidebarEdge: CGFloat { StandDesign.Sidebar.width(sidebarWidth + resizeOffset) }
 
-  private func listedDevices(_ platform: Platform) -> [Device] {
-    board.inventory.devices.filter { $0.platform == platform }
+  private func listedDevices(_ platform: Platform?) -> [Device] {
+    model.deviceScopes.flatMap { scope in
+      scope.board.inventory.devices.filter { platform == nil || $0.platform == platform }
+    }
   }
 
   private func links(_ pages: [Page]) -> some View {
@@ -51,7 +54,7 @@ struct StandWindow: View {
       Group {
         switch destination {
         case .devices(let platform):
-          let count = platform.map { listedDevices($0).count } ?? board.inventory.devices.count
+          let count = listedDevices(platform).count
           Label(
             platform?.title ?? title,
             systemImage: platform?.symbol ?? "rectangle.grid.2x2"
@@ -59,7 +62,10 @@ struct StandWindow: View {
           .badge(Text("\(count)").monospacedDigit())
         case .queue:
           Label(title, systemImage: "list.bullet")
-            .badge(Text("\(board.requests.count)").monospacedDigit())
+            .badge(
+              Text("\(model.deviceScopes.reduce(0) { $0 + $1.board.requests.count })")
+                .monospacedDigit()
+            )
         case .guide:
           Label(title, systemImage: "terminal")
         case .settings:
@@ -87,7 +93,8 @@ struct StandWindow: View {
 
       GeometryReader { viewport in
         let overview: [Page] = [.devices(nil), .queue]
-        let filters = Platform.allCases.map { Page.devices($0) }
+        let filters = (model.deviceScopes.first?.platforms ?? Platform.allCases)
+          .map { Page.devices($0) }
         let tools: [Page] = [.guide, .settings]
         let rows = overview.count + 1 + filters.count + tools.count
         let occupied = StandDesign.Sidebar.row * CGFloat(rows) + 2 * StandDesign.Sidebar.listInset
@@ -154,9 +161,10 @@ struct StandWindow: View {
   private var subtitle: String {
     if page == .settings { return preferences.tab.subtitle(in: lang) }
     if page == .guide { return lang("T3 Code, Codex and Claude share one queue.") }
-    if model.loading { return lang("Checking devices on this Mac…") }
+    if model.loading { return model.host?.name ?? lang("Checking devices on this Mac…") }
     if model.offline != nil { return lang("Device status is unavailable.") }
     if page == .queue {
+      if model.showingAllHosts { return lang("All Devices") }
       let settings = board.settings
       return settings.policy == .balanced
         ? settings.prioritySummary(in: lang)
@@ -164,23 +172,71 @@ struct StandWindow: View {
     }
     var count = 0
     var available = 0
-    for platform in platforms {
-      let devices = listedDevices(platform)
-      count += devices.count
-      let free = devices.filter { $0.blocker == nil && board.holder(of: $0) == nil }
-      available += min(free.count, board.availableSlots(platform))
+    for scope in model.deviceScopes {
+      for platform in page.platform.map({ [$0] }) ?? Platform.allCases {
+        let devices = scope.board.inventory.devices.filter { $0.platform == platform }
+        count += devices.count
+        let free = devices.filter { $0.blocker == nil && scope.board.holder(of: $0) == nil }
+        if scope.offline == nil {
+          available += min(free.count, scope.board.availableSlots(platform))
+        }
+      }
     }
     return lang("Available: \(available) of \(count)")
   }
 
+  private var hostPicker: some View {
+    Picker(selection: Binding(get: { model.hostId }, set: { model.hostId = $0 })) {
+      Label(lang("All Devices"), systemImage: "rectangle.grid.2x2").tag(Dashboard.allHosts)
+      Label(RemoteHost.localName, systemImage: "laptopcomputer").tag("local")
+      ForEach(model.hosts, id: \.hostId) { host in
+        Label(host.name, systemImage: "network").tag(host.hostId)
+      }
+    } label: {
+      Image(systemName: "network")
+    }
+  }
+
   @ViewBuilder private var actions: some View {
-    if case .devices = page, !model.loading, model.offline == nil,
+    if case .devices = page, !model.showingAllHosts, !model.loading, model.offline == nil,
       board.inventory.checkedAt != .distantPast
     {
       Text(lang("Checked at \(lang.time(board.inventory.checkedAt))"))
         .font(StandDesign.TypeStyle.note)
         .monospacedDigit()
         .foregroundStyle(StandDesign.muted)
+    }
+    if !model.hosts.isEmpty {
+      Group {
+        if #available(macOS 26, *) {
+          Menu {
+            hostPicker.pickerStyle(.inline)
+          } label: {
+            let name =
+              model.showingAllHosts ? lang("All Devices") : model.host?.name ?? RemoteHost.localName
+            let symbol =
+              switch model.hostId {
+              case Dashboard.allHosts: "rectangle.grid.2x2"
+              case "local": "laptopcomputer"
+              default: "network"
+              }
+            Label(name, systemImage: symbol)
+              .contentTransition(.opacity)
+          }
+          .menuStyle(.borderlessButton)
+          .menuIndicator(.visible)
+          .font(StandDesign.TypeStyle.label)
+          .padding(.horizontal, StandDesign.Space.related)
+          .frame(height: StandDesign.Layout.sectionHeader)
+          .geometryGroup()
+          .glassEffect(.regular.interactive(), in: .capsule)
+          .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: model.hostId)
+        } else {
+          hostPicker.pickerStyle(.menu)
+        }
+      }
+      .fixedSize()
+      .disabled(booking != nil || model.saving)
     }
     Button(lang("Refresh"), systemImage: "arrow.clockwise") {
       Task { await model.refresh(force: true) }
@@ -203,71 +259,99 @@ struct StandWindow: View {
   }
 
   private var devices: some View {
-    ForEach(platforms, id: \.self) { platform in
-      let entries = listedDevices(platform)
-      StandCard(
-        title: page.platform == nil ? platform.deviceTitle(in: lang) : lang("Registered Devices")
-      ) {
-        HStack(spacing: StandDesign.Space.related) {
-          Text(lang("Registered: \(board.deviceCount(platform))"))
-          StandBadge(text: lang("Limit: \(board.settings.limit(platform))"))
-        }
-        .accessibilityElement(children: .combine)
-      } content: {
-        if entries.isEmpty {
-          EmptyRow(
-            message: board.settings.limit(platform) == 0
-              ? lang("New assignments are paused.") : lang("No devices registered.")
-          )
-        }
-        ForEach(entries, id: \.key) { device in
-          DeviceRow(
-            device: device,
-            holder: board.holder(of: device),
-            atLimit: board.availableSlots(platform) == 0
-          ) {
-            booking = Booking(device: device.key)
+    ForEach(model.deviceScopes) { scope in
+      ForEach(scope.platforms.filter { page.platform == nil || page.platform == $0 }, id: \.self) {
+        platform in
+        let pool = scope.board
+        let entries = pool.inventory.devices.filter { $0.platform == platform }
+        StandCard(
+          title: page.platform == nil ? platform.deviceTitle(in: lang) : lang("Registered Devices"),
+          hostBadge: model.showingAllHosts ? StandHostBadge(name: scope.name, id: scope.id) : nil
+        ) {
+          HStack(spacing: StandDesign.Space.related) {
+            Text(lang("Registered: \(pool.deviceCount(platform))"))
+            StandBadge(text: lang("Limit: \(pool.settings.limit(platform))"))
           }
-          .modifier(ListRow(first: device.key == entries.first?.key))
-          .disabled(model.offline != nil)
+          .accessibilityElement(children: .combine)
+        } content: {
+          if entries.isEmpty {
+            let message =
+              if scope.offline != nil {
+                lang("Device status is unavailable.")
+              } else if scope.remote == nil && pool.settings.limit(platform) == 0 {
+                lang("New assignments are paused.")
+              } else {
+                lang("No devices registered.")
+              }
+            EmptyRow(message: message)
+          }
+          ForEach(entries, id: \.key) { device in
+            DeviceRow(
+              device: device,
+              holder: pool.holder(of: device),
+              atLimit: pool.availableSlots(platform) == 0,
+              remote: scope.remote
+            ) {
+              booking = Booking(device: device.key, hostId: scope.id)
+            }
+            .modifier(ListRow(first: device.key == entries.first?.key))
+            .disabled(scope.offline != nil)
+          }
         }
       }
     }
   }
 
   private var queue: some View {
-    let active = board.requests.filter { $0.reservation != nil }
-    let waiting = board.waiting
-    return Group {
-      StandCard(title: lang("In Use")) {
+    ForEach(model.deviceScopes) { scope in
+      let active = scope.board.requests.filter { $0.reservation != nil }
+      let waiting = scope.board.waiting
+      StandCard(
+        title: lang("In Use"),
+        hostBadge: model.showingAllHosts ? StandHostBadge(name: scope.name, id: scope.id) : nil
+      ) {
         StandBadge(text: lang("\(active.count)"))
       } content: {
         if active.isEmpty { EmptyRow(message: lang("No devices in use.")) }
         ForEach(active) { ticket in
-          RequestRow(ticket: ticket, model: model, position: nil)
+          RequestRow(ticket: ticket, model: model, scope: scope, position: nil)
             .modifier(ListRow(first: ticket.id == active.first?.id))
         }
       }
-      StandCard(title: lang("Waiting")) {
+      StandCard(
+        title: lang("Waiting"),
+        hostBadge: model.showingAllHosts ? StandHostBadge(name: scope.name, id: scope.id) : nil
+      ) {
         StandBadge(text: lang("\(waiting.count)"))
       } content: {
         if waiting.isEmpty { EmptyRow(message: lang("No tasks waiting.")) }
         ForEach(Array(waiting.enumerated()), id: \.element.id) { index, ticket in
-          RequestRow(ticket: ticket, model: model, position: index + 1)
+          RequestRow(ticket: ticket, model: model, scope: scope, position: index + 1)
             .modifier(ListRow(first: index == 0))
         }
       }
-      ReservationHistory(revision: board.historyRevision, preview: true) {
-        showingHistory = true
+      ReservationHistory(
+        host: scope.remote,
+        hostBadge: model.showingAllHosts ? StandHostBadge(name: scope.name, id: scope.id) : nil,
+        revision: scope.board.historyRevision,
+        preview: true
+      ) {
+        historyHostID = scope.id
       }
     }
   }
 
   private var detail: some View {
     VStack(spacing: 0) {
-      if page == .queue && showingHistory {
-        ReservationHistory(revision: board.historyRevision, preview: false) {
-          showingHistory = false
+      if page == .queue, let historyHostID {
+        let scope = model.scope(for: historyHostID)
+        ReservationHistory(
+          host: scope.remote,
+          hostBadge: model.showingAllHosts ? StandHostBadge(name: scope.name, id: scope.id) : nil,
+          revision: scope.board.historyRevision,
+          preview: false
+        ) {
+          self.historyHostID = nil
         }
       } else {
         overview
@@ -279,7 +363,9 @@ struct StandWindow: View {
   @ViewBuilder private var overview: some View {
     PageHeading(title: page.title(in: lang), subtitle: subtitle) {
       if page == .settings {
-        StandSegments(title: lang("Settings"), selection: $preferences.tab) { $0.title(in: lang) }
+        StandSegments(title: lang("Settings"), selection: $preferences.tab, navigation: true) {
+          $0.title(in: lang)
+        }
       } else {
         actions
       }
@@ -288,7 +374,15 @@ struct StandWindow: View {
     ScrollView {
       VStack(alignment: .leading, spacing: StandDesign.Layout.cardGap) {
         if page != .guide && page != .settings {
-          ForEach(board.warnings + [model.offline].compactMap { $0 }, id: \.self) { warning in
+          let warnings =
+            model.showingAllHosts
+            ? model.deviceScopes.flatMap { scope in
+              (scope.board.warnings + [scope.offline].compactMap { $0 })
+                .map { "\(scope.name): \($0)" }
+            }
+            : board.warnings + [model.offline].compactMap { $0 }
+          ForEach(warnings + [model.hostConfigurationError].compactMap { $0 }, id: \.self) {
+            warning in
             Label(warning.standLabel, systemImage: "exclamationmark.triangle")
               .font(StandDesign.TypeStyle.note)
               .foregroundStyle(StandDesign.alert)
@@ -335,19 +429,28 @@ struct StandWindow: View {
       }
     }
     .toolbarBackground(.hidden, for: .windowToolbar)
-    .onChange(of: page) { showingHistory = false }
+    .onChange(of: page) { historyHostID = nil }
+    .onChange(of: model.hostId) {
+      historyHostID = nil
+      if let platform = page.platform,
+        !model.deviceScopes.contains(where: { $0.platforms.contains(platform) })
+      {
+        page = .devices(nil)
+      }
+    }
     .sheet(
       item: $booking,
       onDismiss: {
         if showQueueAfterBooking {
           showQueueAfterBooking = false
-          showingHistory = false
+          historyHostID = nil
           page = .queue
         }
       }
     ) { destination in
       BookingSheet(
         model: model,
+        hostId: destination.hostId,
         initial: destination.device ?? page.platform?.rawValue,
         defaultOwner: lang("Personal use")
       ) {

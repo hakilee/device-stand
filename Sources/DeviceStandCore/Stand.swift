@@ -37,12 +37,17 @@ package enum Stand {
         create: true
       )
       .appendingPathComponent("DeviceStand", isDirectory: true)
+    let queueDirectory =
+      RemoteHost.current.map {
+        directory.appendingPathComponent("hosts", isDirectory: true)
+          .appendingPathComponent($0.hostId, isDirectory: true)
+      } ?? directory
     try files.createDirectory(
-      at: directory,
+      at: queueDirectory,
       withIntermediateDirectories: true,
       attributes: [.posixPermissions: 0o700]
     )
-    return directory
+    return queueDirectory
   }
 
   package static func history(_ query: HistoryQuery) throws -> HistoryPage {
@@ -66,6 +71,14 @@ package enum Stand {
     defer { close(lock) }
     guard flock(lock, LOCK_EX) == 0 else {
       throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
+
+    if let selected = RemoteHost.current {
+      guard let registered = try? RemoteHost.load(selected.sshAlias),
+        registered.hostId == selected.hostId, registered.t3HostId == selected.t3HostId
+      else {
+        throw StandError(AppLanguage.current("This connection has changed. Select the host again."))
+      }
     }
 
     let file = directory.appendingPathComponent("queue.json")
@@ -95,8 +108,15 @@ package enum Stand {
     if refreshNeeded {
       let host = Discovery()
       board.inventory = host.scan()
+      if RemoteHost.current != nil {
+        board.settings.iosLimit = board.inventory.devices.count { $0.platform == .ios }
+        board.settings.androidLimit = board.inventory.devices.count { $0.platform == .android }
+        board.creationFailures = nil
+      }
       try board.prune(now: Date())
-      if scheduling, let platform = board.admit(caller: caller, now: Date()) {
+      if scheduling, let platform = board.admit(caller: caller, now: Date()),
+        RemoteHost.current == nil
+      {
         try provision(platform, on: host, board: &board, caller: caller)
       }
     }
@@ -111,6 +131,20 @@ package enum Stand {
     }
     try board.persist(to: file, replacing: previous)
     return (result, board)
+  }
+
+  static func withConnectionLock(requireIdle: Bool, _ change: () throws -> Void) throws {
+    try transaction(.none) { board, _ in
+      if requireIdle && !board.requests.isEmpty {
+        throw StandError(
+          AppLanguage.current(
+            "Finish or cancel reservations and waiting requests before changing this connection."
+          )
+        )
+      }
+      try change()
+      board.inventory.checkedAt = .distantPast
+    }
   }
 
   @discardableResult

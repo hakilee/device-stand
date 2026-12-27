@@ -5,15 +5,75 @@ struct StandSegments<Choice: CaseIterable & Hashable>: View
 where Choice.AllCases: RandomAccessCollection {
   let title: String
   @Binding var selection: Choice
+  var navigation = false
   let label: (Choice) -> String
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Namespace private var indicator
 
   var body: some View {
+    if #available(macOS 26, *), navigation {
+      navigationPicker
+    } else {
+      picker
+        .pickerStyle(.segmented)
+        .buttonBorderShape(.capsule)
+    }
+  }
+
+  @available(macOS 26, *)
+  @ViewBuilder private var navigationPicker: some View {
+    #if compiler(>=6.4)
+      if #available(macOS 27, *) {
+        picker
+          .pickerStyle(.tabs)
+          .buttonBorderShape(.capsule)
+      } else {
+        glassPicker
+      }
+    #else
+      glassPicker
+    #endif
+  }
+
+  @available(macOS 26, *)
+  private var glassPicker: some View {
+    HStack(spacing: StandDesign.Space.caption) {
+      ForEach(Choice.allCases, id: \.self) { choice in
+        Button {
+          selection = choice
+        } label: {
+          Text(label(choice))
+            .font(StandDesign.TypeStyle.label)
+            .padding(.horizontal, StandDesign.Space.row)
+            .padding(.vertical, StandDesign.Space.related)
+            .background {
+              if selection == choice {
+                Capsule()
+                  .fill(StandDesign.ink.opacity(0.12))
+                  .matchedGeometryEffect(id: "selection", in: indicator)
+                  .transition(.identity)
+              }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selection == choice ? .isSelected : [])
+      }
+    }
+    .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: selection)
+    .padding(StandDesign.Space.tight)
+    .glassEffect(.regular, in: .capsule)
+    .fixedSize()
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(title)
+  }
+
+  private var picker: some View {
     Picker(title, selection: $selection) {
       ForEach(Choice.allCases, id: \.self) { choice in
         Text(label(choice)).tag(choice)
       }
     }
-    .pickerStyle(.segmented)
     .labelsHidden()
     .fixedSize()
   }

@@ -4,14 +4,63 @@ import SwiftUI
 
 @MainActor @Observable
 final class Dashboard {
-  private(set) var board = Board()
-  private(set) var loading = true
+  private(set) var hosts: [RemoteHost]
+  let hostConfigurationError: String?
+  var hostId = Dashboard.allHosts
+  private var boards: [String: Board] = [:]
+  private var failures: [String: String] = [:]
+  private var revision = 0
   private(set) var refreshing = false
   private(set) var saving = false
   var error: String?
-  var offline: String?
+
+  static let allHosts = "all"
+  var showingAllHosts: Bool { hostId == Self.allHosts }
+  var host: RemoteHost? { hosts.first { $0.hostId == hostId } }
+  var board: Board { scope(for: showingAllHosts ? "local" : hostId).board }
+  var loading: Bool {
+    showingAllHosts ? boards.isEmpty && failures.isEmpty : scope(for: hostId).loading
+  }
+  var offline: String? { failures[hostId] }
+
+  struct DeviceScope: Identifiable {
+    let id: String
+    let remote: RemoteHost?
+    let board: Board
+    let offline: String?
+    let loading: Bool
+
+    var name: String { remote?.name ?? RemoteHost.localName }
+    var platforms: [Platform] {
+      guard remote != nil else { return Platform.allCases }
+      return board.inventory.devices.contains(where: { $0.platform == .ios })
+        ? Platform.allCases : [.android]
+    }
+  }
+
+  var deviceScopes: [DeviceScope] {
+    let ids = showingAllHosts ? ["local"] + hosts.map(\.hostId) : [hostId]
+    return ids.map(scope(for:))
+  }
+
+  func scope(for id: String) -> DeviceScope {
+    DeviceScope(
+      id: id,
+      remote: hosts.first { $0.hostId == id },
+      board: boards[id] ?? Board(),
+      offline: failures[id],
+      loading: boards[id] == nil && failures[id] == nil
+    )
+  }
 
   init() {
+    do {
+      hosts = try RemoteHost.registered()
+      hostConfigurationError = nil
+    } catch {
+      hosts = []
+      hostConfigurationError = error.localizedDescription
+    }
     Task {
       while !Task.isCancelled {
         await refresh()
@@ -23,50 +72,94 @@ final class Dashboard {
   func refresh(force: Bool = false) async {
     guard !refreshing, !saving else { return }
     refreshing = true
-    defer {
-      refreshing = false
-      loading = false
-    }
-    do {
-      let next =
-        try await Task.detached(priority: .utility) {
-          try Stand.status(refresh: force, serveApp: true)
+    defer { refreshing = false }
+    let generation = revision
+    await withTaskGroup(of: (String, Result<Board, Error>).self) { group in
+      for host in [RemoteHost?.none] + hosts.map(Optional.some) {
+        group.addTask(priority: .utility) {
+          let next = Result {
+            try RemoteHost.$current.withValue(host) {
+              try Stand.status(refresh: force, serveApp: true)
+            }
+          }
+          return (host?.hostId ?? "local", next)
         }
-        .value
-      if !saving { publish(next) }
-    } catch {
-      offline = error.localizedDescription
+      }
+      for await (id, result) in group where generation == revision {
+        switch result {
+        case .success(let board): publish(board, for: id)
+        case .failure(let error): failures[id] = error.localizedDescription
+        }
+      }
     }
   }
 
-  private func publish(_ next: Board) {
-    offline = nil
-    guard next != board else { return }
-    if board.waiting.contains(where: { ticket in
-      ticket.source == .app
-        && next.requests.contains { $0.id == ticket.id && $0.reservation != nil }
-    }) {
+  private func publish(_ next: Board, for id: String) {
+    failures[id] = nil
+    guard next != boards[id] else { return }
+    if let previous = boards[id],
+      previous.waiting.contains(where: { ticket in
+        ticket.source == .app
+          && next.requests.contains { $0.id == ticket.id && $0.reservation != nil }
+      })
+    {
       NSSound(named: "Glass")?.play()
       NSApp.requestUserAttention(.informationalRequest)
     }
-    board = next
+    boards[id] = next
+  }
+
+  func saveHost(editing previous: RemoteHost?, alias: String, name: String, deviceHostID: String)
+    async throws
+  {
+    let host =
+      try await Task.detached {
+        try RemoteHost.save(editing: previous, alias: alias, name: name, deviceHostID: deviceHostID)
+      }
+      .value
+    revision += 1
+    hosts.removeAll { $0.hostId == host.hostId }
+    hosts.append(host)
+    hosts.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    await refresh(force: true)
+  }
+
+  func removeHost(_ host: RemoteHost) async {
+    guard !saving else { return }
+    saving = true
+    defer { saving = false }
+    do {
+      try await Task.detached { try host.remove() }.value
+      revision += 1
+      hosts.removeAll { $0.hostId == host.hostId }
+      boards[host.hostId] = nil
+      failures[host.hostId] = nil
+      if hostId == host.hostId { hostId = Self.allHosts }
+    } catch {
+      self.error = error.localizedDescription
+    }
   }
 
   func submit(
+    hostId target: String? = nil,
     onFailure: ((String) -> Void)? = nil,
     _ action: @escaping @Sendable () throws -> Void
   ) async -> Bool {
     guard !saving else { return false }
     saving = true
+    revision += 1
     defer { saving = false }
+    let host = scope(for: target ?? (showingAllHosts ? "local" : hostId)).remote
     do {
       let next =
         try await Task.detached {
-          try action()
-          return try Stand.status(serveApp: true)
+          try RemoteHost.$current.withValue(host) {
+            try action()
+            return try Stand.status(serveApp: true)
+          }
         }
         .value
-      publish(next)
+      publish(next, for: host?.hostId ?? "local")
       return true
     } catch {
       if let onFailure {

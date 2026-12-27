@@ -17,6 +17,18 @@ enum StandDesign {
   static let busy = adaptive(0x95500F, 0xF6B775)
   static let alert = adaptive(0xAE342B, 0xFF9A90)
 
+  static func hostColor(_ id: String) -> Color {
+    if id == "local" { return adaptive(0x245B9D, 0xA3C7FF) }
+    let palette = [
+      adaptive(0x176B68, 0x7AD7CF),
+      adaptive(0x82541C, 0xF1BD77),
+      adaptive(0x86506A, 0xEFA8C7),
+      adaptive(0x4C6334, 0xB9D294),
+    ]
+    let index = id.utf8.reduce(0) { ($0 &* 31) &+ Int($1) }
+    return palette[index & (palette.count - 1)]
+  }
+
   private static func neutral(_ light: UInt8, _ dark: UInt8) -> Color {
     adaptive(Int(light) * 0x010101, Int(dark) * 0x010101)
   }
