@@ -3,13 +3,14 @@ import SwiftUI
 
 struct SettingsPage: View {
   enum Tab: CaseIterable {
-    case general, devices, queue
+    case general, devices, queue, connections
 
     func title(in lang: AppLanguage) -> String {
       switch self {
       case .general: lang("General")
       case .devices: lang("Devices")
       case .queue: lang("Queue")
+      case .connections: lang("Connections")
       }
     }
 
@@ -18,6 +19,7 @@ struct SettingsPage: View {
       case .general: lang("Changes take effect immediately on this Mac.")
       case .devices: lang("The app and CLI share the same device limits.")
       case .queue: lang("Choose which task gets the next available device.")
+      case .connections: lang("Manage remote device hosts over SSH.")
       }
     }
   }
@@ -32,7 +34,7 @@ struct SettingsPage: View {
 
     func apply(to settings: inout PoolSettings) {
       switch tab {
-      case .general: break
+      case .general, .connections: break
       case .devices:
         if let limit = iosLimit?.value { settings.iosLimit = limit }
         if let limit = androidLimit?.value { settings.androidLimit = limit }
@@ -45,7 +47,7 @@ struct SettingsPage: View {
 
     mutating func discard(_ tab: Tab) {
       switch tab {
-      case .general: break
+      case .general, .connections: break
       case .devices:
         iosLimit = nil
         androidLimit = nil
@@ -61,21 +63,94 @@ struct SettingsPage: View {
   let model: Dashboard
   @Binding var editor: Editor
   @Binding var showInMenuBar: Bool
+  private struct ConnectionEditor: Identifiable {
+    let id = UUID()
+    var host: RemoteHost?
+  }
 
-  private var settings: PoolSettings { model.board.settings }
+  @State private var connectionEditor: ConnectionEditor?
+  @State private var removingHost: RemoteHost?
+
+  private var scope: Dashboard.DeviceScope { model.scope(for: "local") }
+  private var settings: PoolSettings { scope.board.settings }
 
   var body: some View {
     if editor.tab == .general {
       GeneralSettings(showInMenuBar: $showInMenuBar)
-    } else if let error = model.offline {
+    } else if editor.tab == .connections {
+      connections
+    } else if let error = scope.offline {
       Text(error.standLabel).standNote(color: StandDesign.alert)
-    } else if model.loading {
+    } else if scope.loading {
       ProgressView().frame(maxWidth: .infinity)
     } else {
       VStack(alignment: .leading, spacing: StandDesign.Layout.cardGap) {
         if editor.tab == .devices { devices } else { queue }
       }
       .disabled(model.saving)
+    }
+  }
+
+  private var connections: some View {
+    StandCard(title: lang("SSH Hosts")) {
+      Button(lang("Add SSH Host"), systemImage: "plus") {
+        connectionEditor = ConnectionEditor()
+      }
+      .disabled(model.saving)
+    } content: {
+      if let failure = model.hostConfigurationError {
+        Text(failure.standLabel).standNote(color: StandDesign.alert)
+      }
+      if model.hosts.isEmpty { EmptyRow(message: lang("No SSH hosts connected.")) }
+      ForEach(model.hosts, id: \.hostId) { host in
+        let remote = model.scope(for: host.hostId)
+        HStack {
+          RowLabel(
+            symbol: "network",
+            title: host.name,
+            detail: host.sshAlias == host.name ? "" : host.sshAlias
+          )
+          if remote.loading {
+            ProgressView().controlSize(.small)
+          } else if let error = remote.offline {
+            Label(error.standLabel, systemImage: "exclamationmark.triangle")
+              .foregroundStyle(StandDesign.alert)
+          } else {
+            StandBadge(text: lang("Registered: \(remote.board.inventory.devices.count)"))
+          }
+          Button(lang("Edit SSH Host"), systemImage: "pencil") {
+            connectionEditor = ConnectionEditor(host: host)
+          }
+          .labelStyle(.iconOnly)
+          .buttonBorderShape(.circle)
+          .modifier(GlassAction())
+          .help(lang("Edit SSH Host"))
+          Button(lang("Remove SSH Host"), systemImage: "trash") { removingHost = host }
+            .labelStyle(.iconOnly)
+            .buttonBorderShape(.circle)
+            .modifier(GlassAction())
+            .help(lang("Remove SSH Host"))
+        }
+        .disabled(model.saving)
+        .modifier(ListRow(first: host.hostId == model.hosts.first?.hostId))
+      }
+    }
+    .sheet(item: $connectionEditor) { SSHHostSheet(model: model, host: $0.host) }
+    .confirmationDialog(
+      lang("Remove SSH Host"),
+      isPresented: Binding(
+        get: { removingHost != nil },
+        set: { if !$0 { removingHost = nil } }
+      ),
+      titleVisibility: .visible,
+      presenting: removingHost
+    ) { host in
+      Button(lang("Remove"), role: .destructive) { Task { await model.removeHost(host) } }
+      Button(lang("Cancel"), role: .cancel) {}
+    } message: { _ in
+      Text(
+        lang("Only the DeviceStand connection is removed. Remote devices and their data are kept.")
+      )
     }
   }
 
@@ -89,7 +164,7 @@ struct SettingsPage: View {
           symbol: Platform.ios.symbol,
           input: ios,
           unit: lang.deviceUnit,
-          detail: lang("Registered: \(model.board.deviceCount(.ios))")
+          detail: lang("Registered: \(scope.board.deviceCount(.ios))")
         )
         .modifier(ListRow(first: true))
         count(
@@ -97,7 +172,7 @@ struct SettingsPage: View {
           symbol: Platform.android.symbol,
           input: android,
           unit: lang.deviceUnit,
-          detail: lang("Registered: \(model.board.deviceCount(.android))")
+          detail: lang("Registered: \(scope.board.deviceCount(.android))")
         )
         .modifier(ListRow(first: false))
         Text(
@@ -227,7 +302,7 @@ struct SettingsPage: View {
       }
       Button(lang("Save")) {
         Task { [draft = editor] in
-          let saved = await model.submit {
+          let saved = await model.submit(hostId: "local") {
             try Stand.configure(draft.apply)
           }
           if saved { editor.discard(draft.tab) }

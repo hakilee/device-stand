@@ -49,6 +49,7 @@ struct GeneralSettings: View {
           }
         }
         .pickerStyle(.menu)
+        .buttonBorderShape(.capsule)
         .labelsHidden()
         .fixedSize()
       }

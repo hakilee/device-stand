@@ -3,11 +3,14 @@ import SwiftUI
 struct StandBadge: View {
   let text: String
   var color = StandDesign.muted
+  var maximumWidth: CGFloat?
 
   var body: some View {
     Text(text)
       .font(StandDesign.TypeStyle.note.weight(.medium))
       .monospacedDigit()
+      .lineLimit(1)
+      .frame(maxWidth: maximumWidth, alignment: .leading)
       .foregroundStyle(color)
       .padding(.horizontal, StandDesign.Space.related)
       .padding(.vertical, StandDesign.Space.caption)
@@ -16,14 +19,28 @@ struct StandBadge: View {
   }
 }
 
+struct StandHostBadge: View {
+  let name: String
+  let id: String
+
+  var body: some View {
+    StandBadge(text: name, color: StandDesign.hostColor(id), maximumWidth: 156)
+      .help(name)
+  }
+}
+
 struct PageHeading<Actions: View>: View {
   let title: String
   let subtitle: String
+  var hostBadge: StandHostBadge?
   @ViewBuilder let actions: Actions
 
   var body: some View {
     let heading = VStack(alignment: .leading, spacing: StandDesign.Space.tight) {
-      Text(title).standHeading(.h1, font: StandDesign.TypeStyle.title)
+      HStack(spacing: StandDesign.Space.related) {
+        hostBadge
+        Text(title).standHeading(.h1, font: StandDesign.TypeStyle.title)
+      }
       Text(subtitle)
         .font(StandDesign.TypeStyle.note)
         .monospacedDigit()
@@ -51,9 +68,11 @@ struct PageHeading<Actions: View>: View {
 private struct SectionHeading<Accessory: View>: View {
   let title: String
   let accessory: Accessory
+  let hostBadge: StandHostBadge?
 
   var body: some View {
     HStack(spacing: StandDesign.Space.related) {
+      hostBadge
       Text(title).standHeading(.h2, font: StandDesign.TypeStyle.section)
       Spacer(minLength: 0)
       accessory
@@ -88,6 +107,7 @@ struct CardSurface: ViewModifier {
 struct StandCard<Accessory: View, Content: View>: View {
   let title: String
   var expanded: Binding<Bool>?
+  var hostBadge: StandHostBadge?
   @ViewBuilder let accessory: Accessory
   @ViewBuilder let content: Content
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -99,7 +119,7 @@ struct StandCard<Accessory: View, Content: View>: View {
           VStack(alignment: .leading, spacing: 0) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
-          SectionHeading(title: title, accessory: accessory)
+          SectionHeading(title: title, accessory: accessory, hostBadge: hostBadge)
             .contentShape(Rectangle())
             .onTapGesture {
               withAnimation(reduceMotion ? nil : .default) {
@@ -108,7 +128,7 @@ struct StandCard<Accessory: View, Content: View>: View {
             }
         }
       } else {
-        SectionHeading(title: title, accessory: accessory)
+        SectionHeading(title: title, accessory: accessory, hostBadge: hostBadge)
         content
       }
     }
