@@ -1,5 +1,9 @@
 # DeviceStand
 
+Reserve and share local or SSH-hosted iOS simulators and Android emulators from macOS.
+
+![DeviceStand dashboard showing local and SSH device pools, with host and device names anonymized](Design/Screenshots/dashboard.jpg)
+
 ```sh
 ./scripts/install.sh --guides
 open "$HOME/Applications/DeviceStand.app"
