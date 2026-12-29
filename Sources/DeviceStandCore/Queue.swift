@@ -67,6 +67,7 @@ package struct Device: Codable, Sendable, Equatable {
   package var externalOwner: String?
   var lastBusyAt: Date?
   var observation: ActivitySample?
+  var releasedApp: Bool?
   package var usage: UsageState?
 
   package var key: String { platform.rawValue + "/" + (platform == .ios ? id : name) }
@@ -90,6 +91,8 @@ package struct Inventory: Codable, Equatable, Sendable {
   package var warnings: [String] = []
   package var checkedAt = Date.distantPast
   var awakeTime: TimeInterval?
+  var needsRefresh: Bool?
+  var returnedKeys: Set<String>?
   var unavailableIOS: Int?
   var failedPlatforms: [Platform]?
 
@@ -286,7 +289,8 @@ package struct Board: Codable, Equatable, Sendable {
       used[entry.deviceKey] = max(entry.endedAt, used[entry.deviceKey] ?? .distantPast)
     }
     return inventory.devices.compactMap { device in
-      guard device.booted, device.blocker == nil, device.usage == nil, holder(of: device) == nil,
+      guard device.booted, device.blocker == nil, device.observation == nil, device.usage == nil,
+        holder(of: device) == nil,
         !waiting.contains(where: { $0.matches(device) }),
         inventory.devices.filter({ $0.platform == device.platform && $0.name == device.name })
           .count == 1,
@@ -299,10 +303,22 @@ package struct Board: Codable, Equatable, Sendable {
 
   private mutating func finish(at index: Int, now: Date) {
     let request = requests.remove(at: index)
-    inventory.checkedAt = .distantPast
+    inventory.needsRefresh = true
     guard let lease = request.reservation else { return }
     if pendingHistory == nil { pendingHistory = [] }
-    pendingHistory?.append(CompletedReservation(request: request, lease: lease, now: now))
+    let entry = CompletedReservation(request: request, lease: lease, now: now)
+    pendingHistory?.append(entry)
+    let key = lease.device.key
+    if entry.reason == .expired {
+      inventory.returnedKeys?.remove(key)
+      for index in inventory.devices.indices where inventory.devices[index].key == key {
+        inventory.devices[index].releasedApp = nil
+        inventory.devices[index].usage = nil
+      }
+    } else {
+      if inventory.returnedKeys == nil { inventory.returnedKeys = [] }
+      inventory.returnedKeys?.insert(key)
+    }
   }
 
   mutating func prune(now: Date) throws {

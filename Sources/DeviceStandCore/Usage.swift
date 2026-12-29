@@ -61,13 +61,17 @@ extension Device {
     ]
     var apps = Set<String>()
     var home = false
-    var input = ""
+    var input: UInt64 = 0
     for line in lines {
       if line.contains("ActiveInstrumentation{") || line.contains("InstrumentationRecord{") {
         return ActivitySample(identity: "instrumentation", monitored: true)
       }
-      if let event = line.firstMatch(of: /mLastUserActivityTime=(?<time>\d+)/) {
-        input = String(event.output.time)
+      if let event = line.firstMatch(
+        of: /(?:mLastUserActivityTime(?:\(excludingAttention\))?|lastUserActivityTime)=(?<time>\d+)/
+      ),
+        let time = UInt64(event.output.time)
+      {
+        input = max(input, time)
       }
       guard
         let match = line.firstMatch(
@@ -83,7 +87,7 @@ extension Device {
     }
     guard !apps.isEmpty else { return home ? ActivitySample(identity: "") : nil }
     return ActivitySample(
-      identity: Request.digest(apps.sorted().joined(separator: ",") + ":" + input)
+      identity: Request.digest(apps.sorted().joined(separator: ",") + ":" + String(input))
     )
   }
 
@@ -114,6 +118,14 @@ extension Inventory {
       let device = devices[index]
       let prior = previous.devices.first { $0.key == device.key && $0.id == device.id }
       if device.blocker == "activity", let sample = device.observation {
+        let unchanged =
+          prior?.releasedApp == true && prior?.observation?.identity == sample.identity
+        if !sample.monitored && (previous.returnedKeys?.contains(device.key) == true || unchanged) {
+          devices[index].releasedApp = true
+          devices[index].blocker = nil
+          devices[index].lastBusyAt = checkedAt
+          continue
+        }
         var seconds = 0.0
         if continuous, !sample.monitored, let old = prior?.observation,
           !old.monitored, old.identity == sample.identity, let usage = prior?.usage
@@ -136,7 +148,9 @@ extension Inventory {
         )
         if phase == .inactive { devices[index].blocker = nil }
       }
-      if device.blocker != nil || prior?.blocker != nil || prior?.usage != nil {
+      if device.blocker != nil || prior?.blocker != nil || prior?.usage != nil
+        || prior?.releasedApp == true
+      {
         devices[index].lastBusyAt = checkedAt
       } else {
         devices[index].lastBusyAt = prior?.lastBusyAt

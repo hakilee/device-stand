@@ -263,6 +263,66 @@ struct QueueTests {
     }
   }
 
+  @Test func returnedAppCanBeReassignedUntilActivityChanges() throws {
+    let first = ticket("first", target: phone)
+    let next = ticket("next", target: phone)
+    var board = Board()
+    board.inventory.devices = [phone]
+    board.requests = [first, next]
+    board.admit(caller: first.id, now: now)
+    try board.change(id: first.id, source: .acquire, extend: nil, now: now)
+    for tick in 1...2 {
+      var scan = Inventory(devices: [phone], checkedAt: now.addingTimeInterval(Double(tick)))
+      scan.devices[0].observeActivity(ActivitySample(identity: "left-open"))
+      scan.trackUsage(
+        since: try JSONDecoder().decode(Inventory.self, from: JSONEncoder().encode(board.inventory))
+      )
+      board.inventory = scan
+      #expect(scan.devices[0].blocker == nil)
+      #expect(board.idleDevices(before: .distantFuture, lastUse: ["ios/Phone": now]).isEmpty)
+    }
+    for sample in [
+      ActivitySample(identity: "new"), ActivitySample(identity: "left-open", monitored: true),
+    ] {
+      var changed = Inventory(devices: [phone])
+      changed.devices[0].observeActivity(sample)
+      changed.trackUsage(since: board.inventory)
+      #expect(changed.devices[0].blocker == "activity")
+    }
+    board.admit(caller: next.id, now: now)
+    #expect(board.holder(of: phone)?.id == next.id)
+    try board.prune(now: now.addingTimeInterval(31))
+    var expired = Inventory(devices: [phone])
+    expired.devices[0].observeActivity(ActivitySample(identity: "left-open"))
+    expired.trackUsage(since: board.inventory)
+    #expect(expired.devices[0].blocker == "activity")
+  }
+
+  @Test func releaseDoesNotResetOtherDevicesIdleTime() throws {
+    var board = Board()
+    board.inventory = Inventory(devices: [phone, tablet], checkedAt: now, awakeTime: 100)
+    board.inventory.devices[0].observeActivity(ActivitySample(identity: "same"))
+    board.inventory.trackUsage(since: Inventory())
+    let request = ticket("other", target: tablet)
+    board.requests = [request]
+    board.admit(caller: request.id, now: now)
+    try board.change(id: request.id, source: .acquire, extend: nil, now: now)
+    var scan = Inventory(devices: [phone], checkedAt: now.addingTimeInterval(15), awakeTime: 115)
+    scan.devices[0].observeActivity(ActivitySample(identity: "same"))
+    scan.trackUsage(since: board.inventory)
+    #expect(scan.devices[0].usage?.seconds == 15)
+  }
+
+  @Test(arguments: [
+    "mLastUserActivityTime", "mLastUserActivityTime(excludingAttention)", "lastUserActivityTime",
+  ])
+  func androidInputsIncludeModernPowerFormats(field: String) throws {
+    let app = "topResumedActivity=ActivityRecord{456 u0 example.app/.MainActivity t4}"
+    let original = try #require(Device.androidActivity([app, "\(field)=8924474 (3844384 ms ago)"]))
+    #expect(original == Device.androidActivity([app, "\(field)=8924474 (3844400 ms ago)"]))
+    #expect(original != Device.androidActivity([app, "\(field)=8924475 (0 ms ago)"]))
+  }
+
   @Test func activityBlocksAssignmentAndResetsReclaimClock() throws {
     var board = Board()
     board.inventory.devices = [phone, tablet]
@@ -354,6 +414,10 @@ struct QueueTests {
     #expect(board.requests.isEmpty)
     #expect(board.pendingHistory?.map(\.reason) == [.commandEnded])
     #expect(board.pendingHistory?.first?.owner == "command")
+    var scan = Inventory(devices: [phone])
+    scan.devices[0].observeActivity(ActivitySample(identity: "left-open"))
+    scan.trackUsage(since: board.inventory)
+    #expect(scan.devices[0].blocker == nil)
   }
 
   @Test func historyOnlyIncludesAssignedWorkAndPaginatesAfterFiltering() throws {

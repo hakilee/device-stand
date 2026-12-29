@@ -166,7 +166,6 @@
 "History database error: %@" = "履歴データベースのエラー：%@";
 "%@ won’t be assigned until its first startup finishes." = "%@ は初回起動が完了するまで割り当てられません。";
 "Check adb and emulator in the Android SDK." = "Android SDK の adb と emulator を確認してください。";
-"Couldn’t verify the running emulator’s AVD name or connection." = "起動中のエミュレータの AVD 名または接続状態を確認できません。";
 "No iPhone simulator runtime is installed." = "iPhone シミュレータのランタイムがインストールされていません。";
 "Couldn’t verify the new simulator’s ID." = "新しいシミュレータの ID を確認できません。";
 "avdmanager is missing from Android SDK Command-line Tools." = "Android SDK Command-line Tools に avdmanager がありません。";

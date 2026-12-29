@@ -132,7 +132,7 @@ struct Discovery {
       "-o", "pipefail", "-c",
       #"""
       LC_ALL=C /bin/ps -Aww -o pid=,flags=,pcpu=,comm= | /usr/bin/awk -F '/CoreSimulator/Devices/' '
-        NF == 2 && $2 ~ /^[[:xdigit:]-]+\/data\/Containers\/Bundle\/Application\/.*\.app\// {
+        NF == 2 && $2 !~ /[.]appex\// && $2 ~ /^[[:xdigit:]-]+\/data\/Containers\/Bundle\/Application\/.*\.app\// {
           split($2, parts, "/"); split($1, fields, " ")
           print parts[1], fields[1], fields[2], fields[3], ($2 ~ /-Runner\.app\// ? 1 : 0)
         }'
@@ -190,22 +190,31 @@ struct Discovery {
     }
     var names = Set(try lines(emulator, ["-list-avds"]))
     var active: [String: String] = [:]
+    var preparing = Set<String>()
+    var unidentified = Set<String>()
     for device in try lines(adb, ["devices"]) where device.hasPrefix("emulator-") {
       let parts = device.split(whereSeparator: \.isWhitespace)
-      guard let serial = parts.first.map(String.init),
-        parts.dropFirst().first == "device",
-        let name = try lines(adb, ["-s", serial, "emu", "avd", "name"]).first,
-        !name.isEmpty,
-        !name.hasPrefix("KO"),
-        name != "OK",
-        active[name] == nil
+      guard let serial = parts.first.map(String.init) else { continue }
+      let online = parts.dropFirst().first == "device"
+      guard let name = try? lines(adb, ["-s", serial, "emu", "avd", "name"]).first,
+        !name.isEmpty, !name.hasPrefix("KO"), name != "OK"
       else {
-        throw StandError(
-          AppLanguage.current("Couldn’t verify the running emulator’s AVD name or connection.")
-        )
+        unidentified.insert(serial)
+        continue
       }
+      if !online || active[name] != nil { preparing.insert(name) }
       names.insert(name)
       active[name] = serial
+    }
+    if !unidentified.isEmpty {
+      let unresolved = names.subtracting(active.keys)
+      if unresolved.count == 1 && unidentified.count == 1 {
+        preparing.formUnion(unresolved)
+      } else {
+        names.subtract(unresolved)
+        names.formUnion(unidentified)
+        preparing.formUnion(unidentified)
+      }
     }
     return names.map { name in
       var device = Device(
@@ -213,14 +222,15 @@ struct Discovery {
         id: active[name] ?? name,
         name: name,
         version: "Android",
-        booted: active[name] != nil
+        booted: active[name] != nil,
+        blocker: preparing.contains(name) ? "preparing" : nil
       )
-      if device.booted {
+      if device.booted && device.blocker == nil {
         let activities = try? lines(
           adb,
           [
             "-s", device.id, "shell",
-            "dumpsys activity activities | grep -E '(^|[[:space:]])(mResumedActivity|topResumedActivity|ResumedActivity)[:=]'; dumpsys power | grep 'mLastUserActivityTime='; dumpsys activity processes | grep -E 'ActiveInstrumentation\\{|InstrumentationRecord\\{' || true",
+            "dumpsys activity activities | grep -E '(^|[[:space:]])(mResumedActivity|topResumedActivity|ResumedActivity)[:=]'; dumpsys power | grep -E 'mLastUserActivityTime|lastUserActivityTime='; dumpsys activity processes | grep -E 'ActiveInstrumentation\\{|InstrumentationRecord\\{' || true",
           ]
         )
         device.observeActivity(activities.flatMap(Device.androidActivity))

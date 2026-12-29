@@ -166,7 +166,6 @@
 "History database error: %@" = "紀錄資料庫錯誤：%@";
 "%@ won’t be assigned until its first startup finishes." = "%@ 完成首次啟動後才能分配。";
 "Check adb and emulator in the Android SDK." = "請檢查 Android SDK 中的 adb 和 emulator。";
-"Couldn’t verify the running emulator’s AVD name or connection." = "無法確認執行中模擬器的 AVD 名稱或連線狀態。";
 "No iPhone simulator runtime is installed." = "尚未安裝 iPhone 模擬器執行階段。";
 "Couldn’t verify the new simulator’s ID." = "無法確認新模擬器的 ID。";
 "avdmanager is missing from Android SDK Command-line Tools." = "Android SDK Command-line Tools 中找不到 avdmanager。";

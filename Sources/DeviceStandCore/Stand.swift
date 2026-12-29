@@ -99,7 +99,8 @@ package enum Stand {
       || (serveApp && board.requests.contains { $0.source == .app && $0.reservation == nil })
     var refreshNeeded =
       refresh == .force || (refresh == .enqueue && board.settings.policy == .fifo)
-      || (refresh != .none && (age < 0 || age >= (waitingOnHost ? 3 : 15)))
+      || (refresh != .none
+        && (board.inventory.needsRefresh == true || age < 0 || age >= (waitingOnHost ? 3 : 15)))
     if scheduling && !refreshNeeded {
       var proposal = board
       refreshNeeded =
@@ -121,6 +122,9 @@ package enum Stand {
       }
     }
     let result = try body(&board, Date())
+    if board.inventory.returnedKeys?.isEmpty == false {
+      board.inventory = Discovery().scan(previous: board.inventory)
+    }
     if let failures = board.creationFailures {
       for key in failures.keys
       where !board.requests.contains(where: {
@@ -143,7 +147,7 @@ package enum Stand {
         )
       }
       try change()
-      board.inventory.checkedAt = .distantPast
+      board.inventory.needsRefresh = true
     }
   }
 
@@ -158,7 +162,7 @@ package enum Stand {
       if next != board.settings {
         board.settings = next
         board.creationFailures = nil
-        board.inventory.checkedAt = .distantPast
+        board.inventory.needsRefresh = true
       }
       return next
     }
@@ -306,7 +310,7 @@ package enum Stand {
           idle[index].error = error.localizedDescription
         }
       }
-      board.inventory.checkedAt = .distantPast
+      board.inventory.needsRefresh = true
       return idle
     }
     .value
