@@ -154,105 +154,179 @@ struct QueueTests {
     )
   }
 
-  @Test(arguments: ["ios", "apple"])
-  func hostBlocksSurviveLocalReleaseAndNoPrivateWorkspacePathIsCopied(platform: String) throws {
-    let json = """
-      {"success":true,"data":{"devices":[
-        {"device":{"id":"a","platform":"\(platform)","kind":"simulator"},"acquirable":false,
-         "blockedBy":"live-owner","owner":{"workspace":"/private/path/project","session":"t3-123"}},
-        {"device":{"id":"emulator-5554","name":"Test AVD","platform":"android","kind":"emulator"},
-         "acquirable":false,"blockedBy":"unknown"},
-        {"device":{"id":"b","platform":"ios","kind":"simulator"},"acquirable":true}
-      ]}}
-      """
+  @Test func unattendedAppDecaysAndCanBeAssignedButNotShutDown() throws {
+    var previous = Inventory()
+    for minute in 0...20 {
+      var next = Inventory(
+        devices: [phone],
+        checkedAt: now.addingTimeInterval(Double(minute * 60)),
+        awakeTime: Double(minute * 60)
+      )
+      next.devices[0].observeActivity(ActivitySample(identity: "stable", cpu: 40))
+      next.trackUsage(since: previous, idleMinutes: 20)
+      let expected: UsageState.Phase =
+        switch minute {
+        case 0..<3: .active
+        case 3..<10: .idle
+        case 10..<20: .prolonged
+        default: .inactive
+        }
+      #expect(next.devices[0].usage?.phase == expected)
+      #expect((next.devices[0].blocker == nil) == (minute == 20))
+      previous = try JSONDecoder().decode(Inventory.self, from: JSONEncoder().encode(next))
+    }
     var board = Board()
-    board.inventory.devices = [phone, avd, tablet]
+    board.inventory = previous
+    #expect(board.idleDevices(before: .distantFuture, lastUse: ["ios/Phone": now]).isEmpty)
+    let request = ticket("next", target: phone)
+    board.requests = [request]
+    board.admit(caller: request.id, now: now)
+    #expect(board.holder(of: phone)?.id == request.id)
+  }
+
+  @Test func shortTimeoutResetsOnInputAndIgnoresSleepAndMissingObservations() throws {
+    let app = "topResumedActivity=ActivityRecord{456 u0 example.app/.MainActivity t4}"
+    var previous = Inventory()
+    let running = Device(
+      platform: .android,
+      id: "emulator-5554",
+      name: "Test",
+      version: "Android",
+      booted: true
+    )
+    for (wall, uptime, input, free) in [
+      (0, 0, 1, false), (30, 30, 1, false), (60, 60, 1, true), (75, 75, 2, false),
+      (120, 120, 2, false), (150, 125, 2, false), (240, 215, 2, false), (300, 275, 2, true),
+    ] {
+      var next = Inventory(
+        devices: [running],
+        checkedAt: now.addingTimeInterval(Double(wall)),
+        awakeTime: Double(uptime)
+      )
+      next.devices[0]
+        .observeActivity(Device.androidActivity([app, "mLastUserActivityTime=\(input)"]))
+      next.trackUsage(since: previous, idleMinutes: 1)
+      #expect((next.devices[0].blocker == nil) == free)
+      previous = next
+    }
+    let sample = try #require(Device.androidActivity([app, "mLastUserActivityTime=2"]))
+    #expect(!sample.identity.contains("example.app"))
+    #expect(Device.androidActivity([app, "ActiveInstrumentation{test}"])?.monitored == true)
+  }
+
+  @Test func changingTimeoutReevaluatesWaitingWithoutOverridingAReservation() {
+    var board = Board()
+    board.inventory.devices = [phone]
+    let owner = ticket("owner", target: phone)
+    let next = ticket("next", target: phone)
+    board.requests = [owner, next]
+    board.admit(caller: owner.id, now: now)
+    for tick in 0...5 {
+      let elapsed = Double(tick * 30)
+      var inventory = Inventory(
+        devices: [phone],
+        checkedAt: now.addingTimeInterval(elapsed),
+        awakeTime: elapsed
+      )
+      inventory.devices[0]
+        .observeActivity(ActivitySample(identity: "app", cpu: tick.isMultiple(of: 2) ? 80 : 0))
+      inventory.trackUsage(since: board.inventory, idleMinutes: tick == 3 ? 20 : 1)
+      board.inventory = inventory
+      board.admit(caller: next.id, now: inventory.checkedAt)
+      #expect(board.holder(of: phone)?.id == owner.id)
+      #expect((inventory.devices[0].blocker == nil) == (tick >= 2 && tick != 3))
+    }
+  }
+
+  @Test func testingLocksAndNewProcessesOverrideDecay() {
+    var previous = Inventory()
+    for minute in 0...6 {
+      var next = Inventory(
+        devices: [phone],
+        checkedAt: now.addingTimeInterval(Double(minute * 60)),
+        awakeTime: Double(minute * 60)
+      )
+      next.devices[0]
+        .observeActivity(
+          ActivitySample(identity: minute < 5 ? "old" : "new", monitored: minute == 2)
+        )
+      if minute == 6 {
+        next.devices[0].respectLocks([Request.digest("local:apple:ios:a") + ".json"])
+      }
+      next.trackUsage(since: previous, idleMinutes: 1)
+      if minute == 6 {
+        #expect(next.devices[0].blocker == "live-owner")
+      } else {
+        #expect((next.devices[0].blocker == nil) == (minute == 1 || minute == 4))
+      }
+      previous = next
+    }
+  }
+
+  @Test func activityBlocksAssignmentAndResetsReclaimClock() throws {
+    var board = Board()
+    board.inventory.devices = [phone, tablet]
     let local = ticket("local", target: phone, source: .app)
     let next = ticket("next", target: phone)
     board.requests = [local, next]
     board.admit(caller: nil, now: now)
-    try JSONDecoder().decode(Discovery.HostStatus.self, from: Data(json.utf8))
-      .apply(
-        to: &board.inventory.devices
-      )
+    board.inventory.devices[0].observeActivity(ActivitySample(identity: "app"))
     try board.change(id: local.id, source: .app, extend: nil, now: now)
     board.admit(caller: next.id, now: now)
     #expect(board.waiting == [next])
-    #expect(board.inventory.devices.map(\.blocker) == ["live-owner", "unknown", nil])
-    #expect(board.inventory.devices.first?.externalOwner == "T3 · project")
-    #expect(!String(decoding: try JSONEncoder().encode(board), as: UTF8.self).contains("/private"))
+    #expect(board.inventory.devices[0].blocker == "activity")
+    board.requests = []
+    board.pendingHistory = nil
+    let history = ["ios/Phone": now.addingTimeInterval(-7200)]
+    #expect(board.idleDevices(before: now, lastUse: history).isEmpty)
+    var fresh = Inventory(devices: [phone], checkedAt: now)
+    fresh.trackUsage(since: board.inventory)
+    board.inventory = fresh
+    #expect(board.idleDevices(before: now.addingTimeInterval(-3600), lastUse: history).isEmpty)
+    #expect(
+      board.idleDevices(before: now.addingTimeInterval(1), lastUse: history).first?.idleSince == now
+    )
+    board.requests = [next]
+    board.admit(caller: next.id, now: now)
+    #expect(board.holder(of: phone)?.id == next.id)
   }
 
-  @Test func physicalDevicesAndWrongKindsCannotOccupyVirtualSlots() throws {
-    let json = """
-      {"success":true,"data":{"devices":[
-        {"device":{"id":"a","platform":"ios","kind":"physical"},"acquirable":false},
-        {"device":{"id":"b","platform":"ios","kind":"emulator"},"acquirable":false},
-        {"device":{"id":"Test_AVD","platform":"android","kind":"device"},"acquirable":false}
-      ]}}
-      """
+  @Test func claimsProtectExactVirtualDevicesWithoutReadingSessionData() {
     var devices = [phone, tablet, avd]
-    try JSONDecoder().decode(Discovery.HostStatus.self, from: Data(json.utf8))
-      .apply(to: &devices)
-    #expect(devices == [phone, tablet, avd])
+    let locks = Set(
+      ["local:apple:ios:a", "local:android:none:avd:Test_AVD", "local:apple:ios:other"]
+        .map { Request.digest($0) + ".json" }
+    )
+    devices[0].observeActivity(ActivitySample(identity: "app"))
+    for index in devices.indices { devices[index].respectLocks(locks) }
+    #expect(devices.map(\.blocker) == ["live-owner", nil, "live-owner"])
+    devices[0].blocker = "registration-required"
+    devices[0].respectLocks(locks)
+    #expect(devices[0].blocker == "registration-required")
   }
 
-  @Test func hostUsesOnlyTheStrongestAndroidIdentityTier() throws {
-    let running = Device(
-      platform: .android,
-      id: "emulator-5554",
-      name: "Running",
-      version: "Android",
-      booted: true
-    )
-    let spaced = Device(
-      platform: .android,
-      id: "other",
-      name: "Test AVD",
-      version: "Android",
-      booted: false
-    )
-    let json = """
-      {"success":true,"data":{"devices":[
-        {"device":{"id":"emulator-5554","name":"Test_AVD","platform":"android",
-                   "kind":"emulator"},"acquirable":false,"blockedBy":"live-owner"},
-        {"device":{"id":"missing","name":"Test AVD","platform":"android",
-                   "kind":"emulator"},"acquirable":false,"blockedBy":"unknown"}
-      ]}}
-      """
-    var devices = [running, avd, spaced]
-    let host = try JSONDecoder().decode(Discovery.HostStatus.self, from: Data(json.utf8))
-    try host.apply(to: &devices)
-    #expect(devices.map(\.blocker) == ["live-owner", nil, "unknown"])
-    let duplicate = Device(
-      platform: .android,
-      id: "emulator-5556",
-      name: avd.name,
-      version: avd.version,
-      booted: true
-    )
-    for entries in [host.data.devices, Array(host.data.devices.reversed())] {
-      devices = [avd, duplicate]
-      try Discovery.HostStatus(success: true, data: .init(devices: entries))
-        .apply(to: &devices)
-      #expect(devices.map(\.blocker) == ["unknown", "unknown"])
-    }
+  @Test func unknownActivityIsIsolatedAndBootAloneIsNotUsage() {
+    var board = Board()
+    board.inventory.devices = [phone, tablet]
+    board.inventory.devices[0].observeActivity(ActivitySample(identity: ""))
+    #expect(board.inventory.devices[0].blocker == nil)
+    board.inventory.devices[0].observeActivity(nil)
+    board.inventory.devices[1].observeActivity(nil)
+    #expect(board.inventory.devices.map(\.blocker) == ["unknown", nil])
+    let request = ticket("next")
+    board.requests = [request]
+    board.admit(caller: request.id, now: now)
+    #expect(board.holder(of: tablet)?.id == request.id)
   }
 
-  @Test func hostLeaseDoesNotEraseARegistrationFailure() throws {
-    let json = """
-      {"success":true,"data":{"devices":[
-        {"device":{"id":"a","platform":"apple","kind":"simulator"},
-         "acquirable":false,"blockedBy":"live-owner"}
-      ]}}
-      """
-    var inventory = Inventory()
-    inventory.devices = [phone]
-    inventory.devices[0].blocker = "registration-required"
-    try JSONDecoder().decode(Discovery.HostStatus.self, from: Data(json.utf8))
-      .apply(to: &inventory.devices)
-    #expect(inventory.cannotProvision(.ios))
-    #expect(inventory.devices[0].blocker == "registration-required")
+  @Test func androidDistinguishesHomeAppsAndUnavailableActivity() {
+    let home =
+      "mResumedActivity: ActivityRecord{123 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t3}"
+    let app = "topResumedActivity=ActivityRecord{456 u0 example.app/.MainActivity t4}"
+    #expect(Device.androidActivity([home])?.identity == "")
+    #expect(Device.androidActivity([home, app])?.identity.isEmpty == false)
+    #expect(Device.androidActivity(["mResumedActivity: null"]) == nil)
+    #expect(Device.androidActivity([]) == nil)
   }
 
   @Test func foregroundCommandHoldsUntilProcessExitsAndDeadWaiterIsRemoved() throws {

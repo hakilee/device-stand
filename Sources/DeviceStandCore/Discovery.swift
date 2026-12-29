@@ -127,6 +127,49 @@ struct Discovery {
         )
       }
     }
+    guard inventory.devices.contains(where: { $0.booted }) else { return }
+    let args = [
+      "-o", "pipefail", "-c",
+      #"""
+      LC_ALL=C /bin/ps -Aww -o pid=,flags=,pcpu=,comm= | /usr/bin/awk -F '/CoreSimulator/Devices/' '
+        NF == 2 && $2 ~ /^[[:xdigit:]-]+\/data\/Containers\/Bundle\/Application\/.*\.app\// {
+          split($2, parts, "/"); split($1, fields, " ")
+          print parts[1], fields[1], fields[2], fields[3], ($2 ~ /-Runner\.app\// ? 1 : 0)
+        }'
+      """#,
+    ]
+    let data = try? remote == nil ? output("/bin/bash", args) : remoteOutput("/bin/bash", args)
+    var running: [String: [ActivitySample]] = [:]
+    if let data {
+      for line in String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline) {
+        let parts = line.split(separator: " ")
+        guard parts.count == 5, let flags = Int32(parts[2], radix: 16), let cpu = Double(parts[3])
+        else {
+          throw StandError(AppLanguage.current("Unknown"))
+        }
+        running[parts[0].uppercased(), default: []]
+          .append(
+            ActivitySample(
+              identity: String(parts[1]),
+              monitored: flags & P_TRACED != 0 || parts[4] == "1",
+              cpu: cpu
+            )
+          )
+      }
+    }
+    for index in inventory.devices.indices where inventory.devices[index].platform == .ios {
+      let apps = running[inventory.devices[index].id.uppercased()] ?? []
+      inventory.devices[index]
+        .observeActivity(
+          data == nil
+            ? nil
+            : ActivitySample(
+              identity: apps.map(\.identity).sorted().joined(separator: ","),
+              monitored: apps.contains(where: \.monitored),
+              cpu: apps.reduce(0) { $0 + $1.cpu }
+            )
+        )
+    }
   }
 
   private func android() throws -> [Device] {
@@ -165,149 +208,47 @@ struct Discovery {
       active[name] = serial
     }
     return names.map { name in
-      Device(
+      var device = Device(
         platform: .android,
         id: active[name] ?? name,
         name: name,
         version: "Android",
         booted: active[name] != nil
       )
-    }
-  }
-
-  struct HostStatus: Decodable {
-    struct Status: Decodable {
-      struct Entry: Decodable {
-        struct Target: Decodable {
-          let id: String
-          let name: String?
-          let platform: String
-          let kind: String
-        }
-        struct Owner: Decodable {
-          let session: String?
-          let workspace: String?
-        }
-        let device: Target
-        let acquirable: Bool
-        let blockedBy: String?
-        let owner: Owner?
+      if device.booted {
+        let activities = try? lines(
+          adb,
+          [
+            "-s", device.id, "shell",
+            "dumpsys activity activities | grep -E '(^|[[:space:]])(mResumedActivity|topResumedActivity|ResumedActivity)[:=]'; dumpsys power | grep 'mLastUserActivityTime='; dumpsys activity processes | grep -E 'ActiveInstrumentation\\{|InstrumentationRecord\\{' || true",
+          ]
+        )
+        device.observeActivity(activities.flatMap(Device.androidActivity))
       }
-      let devices: [Entry]
-    }
-    let success: Bool
-    let data: Status
-
-    func apply(to devices: inout [Device]) throws {
-      guard success else {
-        throw StandError(AppLanguage.current("Couldn’t check agent-device status."))
-      }
-      for entry in data.devices where !entry.acquirable {
-        let target = entry.device
-        let platform: Platform
-        switch (target.platform, target.kind) {
-        case ("ios", "simulator"), ("apple", "simulator"): platform = .ios
-        case ("android", "emulator"): platform = .android
-        default: continue
-        }
-        let candidates = devices.indices.filter { devices[$0].platform == platform }
-        var matches = candidates.filter { devices[$0].id == target.id }
-        if matches.isEmpty, platform == .android, let name = target.name {
-          matches = candidates.filter { devices[$0].name == name }
-          if matches.isEmpty {
-            matches = candidates.filter {
-              devices[$0].name.replacingOccurrences(of: "_", with: " ") == name
-            }
-          }
-        }
-        guard !matches.isEmpty else { continue }
-        let owner = entry.owner
-        let source = owner?.session?.hasPrefix("t3-") == true ? "T3" : "agent-device"
-        let project = owner?.workspace.map { URL(fileURLWithPath: $0).lastPathComponent }
-        let label = [source, project].compactMap { $0 }.joined(separator: " · ")
-        let blocker = entry.blockedBy ?? "host"
-        for index in matches {
-          if blocker == "live-owner", let existing = devices[index].blocker,
-            existing != "live-owner"
-          {
-            continue
-          }
-          devices[index].blocker = blocker
-          devices[index].externalOwner = label
-        }
-      }
+      return device
     }
   }
 
   private func ownership(_ inventory: inout Inventory) throws {
-    if let remote {
-      let reports = try remoteOutput(
-        #"""
-        sh -ec '
-        if ! command -v agent-device >/dev/null 2>&1; then
-          [ ! -d "$HOME/.agent-device/device-claims" ] || exit 1
-          [ ! -d "$HOME/.t3/userdata/device/agent-device" ] || exit 1
-          [ ! -d "$HOME/.t3/device/hosts" ] || exit 1
-          printf "standalone"
-          exit 0
-        fi
-        agent-device device status --json
-        printf "\036"
-        for state in "$HOME/.t3/userdata/device/agent-device" "$HOME/.t3/device/hosts/"*; do
-          [ -d "$state" ] || continue
-          AGENT_DEVICE_STATE_DIR="$state" agent-device device status --json
-          printf "\036"
+    let script = #"""
+      dir="${AGENT_DEVICE_CLAIMS_DIR:-$HOME/.agent-device/device-claims}"
+      if [ -d "$dir" ]; then
+        [ -r "$dir" ] && [ -x "$dir" ] || exit 1
+        for file in "$dir"/*.json "$dir"/*.json.lock; do
+          [ -e "$file" ] || continue
+          name=${file##*/}
+          printf '%s\n' "${name%.lock}"
         done
-        '
-        """#,
-        []
-      )
-      if reports == Data("standalone".utf8) {
-        guard remote.t3HostId == nil else {
-          throw StandError(
-            AppLanguage.current(
-              "Install agent-device on the linked SSH host to check device ownership."
-            )
-          )
-        }
-        return
-      }
-      for report in reports.split(separator: 30) {
-        try JSONDecoder().decode(HostStatus.self, from: Data(report)).apply(to: &inventory.devices)
-      }
-      return
+      fi
+      """#
+    let args = ["-c", script]
+    let data = try remote == nil ? output("/bin/sh", args) : remoteOutput("/bin/sh", args)
+    let locks = Set(
+      String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).map(String.init)
+    )
+    for index in inventory.devices.indices {
+      inventory.devices[index].respectLocks(locks)
     }
-    let t3 =
-      environment["T3CODE_HOME"].map { URL(fileURLWithPath: $0) }
-      ?? home.appendingPathComponent(".t3")
-    let tools = t3.appendingPathComponent("tools/agent-device")
-    var candidates: [String] = []
-    if files.fileExists(atPath: tools.path) {
-      candidates = try files.contentsOfDirectory(atPath: tools.path)
-        .sorted { $0.compare($1, options: .numeric) == .orderedDescending }
-        .map { tools.appendingPathComponent($0).path + "/node_modules/.bin/agent-device" }
-    }
-    candidates += (environment["PATH"] ?? "").split(separator: ":")
-      .filter { $0.hasPrefix("/") }.map { $0 + "/agent-device" }
-    guard let cli = candidates.first(where: files.isExecutableFile(atPath:)) else {
-      if files.fileExists(atPath: tools.path)
-        || files.fileExists(atPath: home.path + "/.agent-device/device-claims")
-      {
-        throw StandError(AppLanguage.current("The agent-device executable is missing."))
-      }
-      inventory.warnings.append(
-        AppLanguage.current(
-          "agent-device isn’t installed. Only DeviceStand reservations are checked."
-        )
-      )
-      return
-    }
-    let result = try JSONDecoder()
-      .decode(
-        HostStatus.self,
-        from: output(cli, ["device", "status", "--json"])
-      )
-    try result.apply(to: &inventory.devices)
   }
 
   func create(_ platform: Platform, inventory: Inventory) throws -> String {
@@ -427,7 +368,7 @@ struct Discovery {
     }
   }
 
-  func scan() -> Inventory {
+  func scan(previous: Inventory = Inventory()) -> Inventory {
     var result = Inventory()
     result.failedPlatforms = []
     let remoteOS = remote == nil ? nil : try? remoteOutput("uname", ["-s"])
@@ -469,6 +410,8 @@ struct Discovery {
       return left.id < right.id
     }
     result.checkedAt = Date()
+    result.awakeTime = ProcessInfo.processInfo.systemUptime
+    result.trackUsage(since: previous)
     return result
   }
 }

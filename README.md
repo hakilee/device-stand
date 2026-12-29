@@ -12,6 +12,12 @@ open "$HOME/Applications/DeviceStand.app"
 
 Running devices keep their memory after a reservation ends. `devicestand reclaim` lists devices with no reservation, waiting request or host session for 60 minutes. Add `--apply` to shut them down. Devices that DeviceStand never reserved are not listed.
 
+In **Settings → General → Idle timeout**, choose 1–1440 minutes (default 20) for local and SSH pools. With the default, an unchanged app moves from **Likely in use** to **Idle** at 3 minutes, **Long idle** at 10, and **Likely unused** at 20. The last state permits reassignment, not shutdown. Reservations and host locks always take priority.
+
+DeviceStand observes simulator app process changes, debugging and test runners on iOS, and resumed activities, user activity timestamps and instrumentation on Android. A CPU spike is only a weak signal. Sleep or a gap over a minute restarts observation. Keep DeviceStand running for continuous monitoring. Use a reservation for unattended work: not every interaction is visible, especially on iOS.
+
+Existing agent-device claim filenames are honored when present, without running the CLI or reading session contents. Stale locks must be cleared by their owner.
+
 ## DeviceStand · shared local simulators
 
 Reserve once: `~/.local/bin/devicestand acquire <ios|android> --minutes <estimate> --json`. T3: device_list → acquire → device_list → device_open only the assigned device. Never bypass the queue or host locks. Keep the lease private. Always close only your session (device_close, no shutdown), then release your lease.
@@ -21,8 +27,7 @@ Reserve once: `~/.local/bin/devicestand acquire <ios|android> --minutes <estimat
 Choose **Settings → Connections → Add SSH Host** in DeviceStand, enter an existing SSH alias or hostname,
 and optionally set a display name. DeviceStand checks the connection and
 locates existing simulators and emulators before saving. The SSH user needs
-non-interactive access. For hosts shared with T3 or agent-device, install a
-compatible agent-device on the remote PATH so DeviceStand can check its locks.
+non-interactive access. No agent or additional daemon is required.
 
 For Android, the remote SDK is resolved from ANDROID_HOME, ANDROID_SDK_ROOT, or
 the host OS's default SDK directory. iOS requires macOS with Xcode. Remote

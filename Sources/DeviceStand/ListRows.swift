@@ -20,6 +20,12 @@ struct DeviceRow: View {
       return StandBadge(text: lang("Unknown"), color: StandDesign.alert)
     }
     if holder != nil { return StandBadge(text: lang("In Use"), color: StandDesign.ink) }
+    if let usage = device.usage, usage.phase != .inactive || !atLimit {
+      return StandBadge(
+        text: usage.title(lang),
+        color: usage.phase == .inactive ? StandDesign.available : StandDesign.busy
+      )
+    }
     if device.blocker != nil {
       return StandBadge(
         text: device.externalOwner == nil ? lang("Preparing") : lang("In use elsewhere"),
@@ -33,6 +39,7 @@ struct DeviceRow: View {
   private var detail: String {
     let owners = [holder?.owner, device.externalOwner?.standLabel].compactMap { $0 }
     if !owners.isEmpty { return owners.joined(separator: ", ") }
+    if let usage = device.usage { return device.version + " · " + usage.detail(lang) }
     return device.version + " " + (device.booted ? lang("Running") : lang("Off"))
   }
 

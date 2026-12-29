@@ -167,9 +167,6 @@
 "%@ won’t be assigned until its first startup finishes." = "%@ 完成首次启动后才能分配。";
 "Check adb and emulator in the Android SDK." = "请检查 Android SDK 中的 adb 和 emulator。";
 "Couldn’t verify the running emulator’s AVD name or connection." = "无法确认正在运行的模拟器的 AVD 名称或连接状态。";
-"Couldn’t check agent-device status." = "无法检查 agent-device 的状态。";
-"The agent-device executable is missing." = "找不到 agent-device 可执行文件。";
-"agent-device isn’t installed. Only DeviceStand reservations are checked." = "未安装 agent-device，仅检查 DeviceStand 预约。";
 "No iPhone simulator runtime is installed." = "未安装 iPhone 模拟器运行时。";
 "Couldn’t verify the new simulator’s ID." = "无法确认新模拟器的 ID。";
 "avdmanager is missing from Android SDK Command-line Tools." = "Android SDK Command-line Tools 中缺少 avdmanager。";
@@ -218,5 +215,13 @@
 "This connection has changed. Select the host again." = "此连接已更改。请重新选择主机。";
 "Finish or cancel reservations and waiting requests before changing this connection." = "更改此连接前，请结束或取消预约和等待请求。";
 "Remote device host is not configured." = "未配置远程设备主机。";
-"Install agent-device on the linked SSH host to check device ownership." = "请在连接的 SSH 主机上安装 agent-device，以检查设备占用情况。";
 "Remote hosts use existing virtual devices only." = "远程主机仅使用现有虚拟设备。";
+"Likely in use" = "可能正在使用";
+"Idle timeout" = "空闲超时";
+"Allow reassignment after inactivity. Reservations and locks stay protected." = "空闲后允许重新分配。保留预约和锁定。";
+"Idle" = "空闲";
+"Long idle" = "长时间空闲";
+"Likely unused" = "可能未使用";
+"Testing or debugging" = "正在测试或调试";
+"No activity for %lld min" = "%lld 分钟无活动";
+"Activity detected" = "检测到活动";

@@ -107,7 +107,7 @@ package enum Stand {
     }
     if refreshNeeded {
       let host = Discovery()
-      board.inventory = host.scan()
+      board.inventory = host.scan(previous: board.inventory)
       if RemoteHost.current != nil {
         board.settings.iosLimit = board.inventory.devices.count { $0.platform == .ios }
         board.settings.androidLimit = board.inventory.devices.count { $0.platform == .android }
@@ -174,7 +174,7 @@ package enum Stand {
     var failure: String?
     do {
       let id = try host.create(platform, inventory: board.inventory)
-      board.inventory = host.scan()
+      board.inventory = host.scan(previous: board.inventory)
       if !board.inventory.devices.contains(where: {
         $0.platform == platform && ($0.id == id || ($0.platform == .android && $0.name == id))
       }) {
@@ -182,7 +182,7 @@ package enum Stand {
       }
     } catch {
       failure = error.localizedDescription
-      board.inventory = host.scan()
+      board.inventory = host.scan(previous: board.inventory)
     }
     if let failure {
       if board.creationFailures == nil { board.creationFailures = [:] }
