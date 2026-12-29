@@ -167,9 +167,6 @@
 "%@ won’t be assigned until its first startup finishes." = "No se asignará %@ hasta que termine el primer inicio.";
 "Check adb and emulator in the Android SDK." = "Comprueba adb y emulator en el SDK de Android.";
 "Couldn’t verify the running emulator’s AVD name or connection." = "No se pudo verificar el nombre del AVD o la conexión del emulador en ejecución.";
-"Couldn’t check agent-device status." = "No se pudo comprobar el estado de agent-device.";
-"The agent-device executable is missing." = "No se encuentra el ejecutable agent-device.";
-"agent-device isn’t installed. Only DeviceStand reservations are checked." = "agent-device no está instalado. Solo se comprueban las reservas de DeviceStand.";
 "No iPhone simulator runtime is installed." = "No hay ningún entorno de ejecución del simulador de iPhone instalado.";
 "Couldn’t verify the new simulator’s ID." = "No se pudo verificar el ID del nuevo simulador.";
 "avdmanager is missing from Android SDK Command-line Tools." = "Falta avdmanager en Android SDK Command-line Tools.";
@@ -218,5 +215,13 @@
 "This connection has changed. Select the host again." = "Esta conexión ha cambiado. Selecciona de nuevo el equipo.";
 "Finish or cancel reservations and waiting requests before changing this connection." = "Finaliza o cancela las reservas y solicitudes en espera antes de cambiar esta conexión.";
 "Remote device host is not configured." = "No se ha configurado un equipo de dispositivos remotos.";
-"Install agent-device on the linked SSH host to check device ownership." = "Instala agent-device en el equipo SSH vinculado para comprobar qué dispositivos están en uso.";
 "Remote hosts use existing virtual devices only." = "Los equipos remotos solo usan dispositivos virtuales existentes.";
+"Likely in use" = "Probablemente en uso";
+"Idle timeout" = "Tiempo de inactividad";
+"Allow reassignment after inactivity. Reservations and locks stay protected." = "Reasignar tras inactividad. Se mantienen las reservas y los bloqueos.";
+"Idle" = "Inactivo";
+"Long idle" = "Inactividad larga";
+"Likely unused" = "Posiblemente libre";
+"Testing or debugging" = "Prueba o depuración";
+"No activity for %lld min" = "Sin actividad durante %lld min";
+"Activity detected" = "Actividad detectada";

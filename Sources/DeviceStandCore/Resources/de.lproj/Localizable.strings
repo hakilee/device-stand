@@ -167,9 +167,6 @@
 "%@ won’t be assigned until its first startup finishes." = "%@ kann erst nach dem ersten Start zugewiesen werden.";
 "Check adb and emulator in the Android SDK." = "Prüfe adb und emulator im Android SDK.";
 "Couldn’t verify the running emulator’s AVD name or connection." = "AVD-Name oder Verbindung des laufenden Emulators konnte nicht geprüft werden.";
-"Couldn’t check agent-device status." = "Status von agent-device konnte nicht geprüft werden.";
-"The agent-device executable is missing." = "Die ausführbare Datei agent-device fehlt.";
-"agent-device isn’t installed. Only DeviceStand reservations are checked." = "agent-device ist nicht installiert. Nur DeviceStand-Reservierungen werden geprüft.";
 "No iPhone simulator runtime is installed." = "Keine Laufzeit für den iPhone-Simulator installiert.";
 "Couldn’t verify the new simulator’s ID." = "Die ID des neuen Simulators konnte nicht geprüft werden.";
 "avdmanager is missing from Android SDK Command-line Tools." = "avdmanager fehlt in den Android SDK Command-line Tools.";
@@ -218,5 +215,13 @@
 "This connection has changed. Select the host again." = "Diese Verbindung wurde geändert. Den Host erneut auswählen.";
 "Finish or cancel reservations and waiting requests before changing this connection." = "Vor dem Ändern dieser Verbindung Reservierungen und wartende Anfragen abschließen oder abbrechen.";
 "Remote device host is not configured." = "Kein Remote-Gerätehost konfiguriert.";
-"Install agent-device on the linked SSH host to check device ownership." = "agent-device auf dem verbundenen SSH-Host installieren, um die Gerätebelegung zu prüfen.";
 "Remote hosts use existing virtual devices only." = "Remote-Hosts verwenden nur vorhandene virtuelle Geräte.";
+"Likely in use" = "Vermutlich in Gebrauch";
+"Idle timeout" = "Leerlaufzeit";
+"Allow reassignment after inactivity. Reservations and locks stay protected." = "Nach Inaktivität neu zuweisen. Reservierungen und Sperren bleiben erhalten.";
+"Idle" = "Inaktiv";
+"Long idle" = "Länger inaktiv";
+"Likely unused" = "Vermutlich frei";
+"Testing or debugging" = "Test oder Debugging";
+"No activity for %lld min" = "Seit %lld Min. inaktiv";
+"Activity detected" = "Aktivität erkannt";

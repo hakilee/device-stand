@@ -5,6 +5,9 @@ import SwiftUI
 struct GeneralSettings: View {
   @Environment(\.appLanguage) private var lang
   @AppStorage(AppLanguage.preferenceKey) private var selection: AppLanguage?
+  @AppStorage(UsageState.preferenceKey) private var idleMinutes = UsageState.defaultMinutes
+  @State private var idleDraft: NumberInput?
+  @FocusState private var editingIdle: Bool
   @Binding var showInMenuBar: Bool
   @Environment(\.scenePhase) private var phase
   @State private var status = SMAppService.Status.notRegistered
@@ -54,6 +57,41 @@ struct GeneralSettings: View {
         .fixedSize()
       }
       .modifier(ListRow(first: true))
+
+      HStack(spacing: StandDesign.Space.related) {
+        RowLabel(
+          symbol: "timer",
+          title: lang("Idle timeout"),
+          detail: idleDraft != nil && idleDraft?.value == nil
+            ? lang(
+              "Enter a whole number from \(UsageState.range.lowerBound) to \(UsageState.range.upperBound)."
+            )
+            : lang("Allow reassignment after inactivity. Reservations and locks stay protected.")
+        )
+        NumberField(
+          label: lang("Idle timeout"),
+          input: Binding(
+            get: { idleDraft ?? NumberInput(idleMinutes, in: UsageState.range) },
+            set: { input in
+              if !editingIdle, let value = input.value {
+                idleMinutes = value
+              } else {
+                idleDraft = input
+              }
+            }
+          ),
+          unit: lang("min")
+        )
+        .focused($editingIdle)
+        .onSubmit { editingIdle = false }
+        .onChange(of: editingIdle) {
+          if !editingIdle {
+            if let value = idleDraft?.value { idleMinutes = value }
+            idleDraft = nil
+          }
+        }
+      }
+      .modifier(ListRow(first: false))
 
       Toggle(isOn: launchAtLogin) {
         RowLabel(

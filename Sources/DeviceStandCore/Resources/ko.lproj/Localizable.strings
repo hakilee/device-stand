@@ -167,9 +167,6 @@
 "%@ won’t be assigned until its first startup finishes." = "%@의 첫 부팅이 끝나야 배정할 수 있습니다.";
 "Check adb and emulator in the Android SDK." = "Android SDK의 adb와 emulator를 확인하세요.";
 "Couldn’t verify the running emulator’s AVD name or connection." = "실행 중인 에뮬레이터의 AVD 이름이나 연결 상태를 확인할 수 없습니다.";
-"Couldn’t check agent-device status." = "agent-device 상태를 확인할 수 없습니다.";
-"The agent-device executable is missing." = "agent-device 실행 파일이 없습니다.";
-"agent-device isn’t installed. Only DeviceStand reservations are checked." = "agent-device가 설치되지 않아 DeviceStand 예약만 확인합니다.";
 "No iPhone simulator runtime is installed." = "설치된 iPhone 시뮬레이터 런타임이 없습니다.";
 "Couldn’t verify the new simulator’s ID." = "새 시뮬레이터의 ID를 확인할 수 없습니다.";
 "avdmanager is missing from Android SDK Command-line Tools." = "Android SDK Command-line Tools에 avdmanager가 없습니다.";
@@ -218,5 +215,13 @@
 "This connection has changed. Select the host again." = "연결이 변경되었습니다. 호스트를 다시 선택하세요.";
 "Finish or cancel reservations and waiting requests before changing this connection." = "연결을 변경하려면 예약과 대기 요청을 끝내거나 취소하세요.";
 "Remote device host is not configured." = "원격 기기 호스트가 설정되지 않았습니다.";
-"Install agent-device on the linked SSH host to check device ownership." = "기기 사용 상태를 확인하려면 원격 호스트에 agent-device를 설치하세요.";
 "Remote hosts use existing virtual devices only." = "원격 호스트는 기존 가상 기기만 사용합니다.";
+"Likely in use" = "사용 중으로 추정";
+"Idle timeout" = "유휴 시간";
+"Allow reassignment after inactivity. Reservations and locks stay protected." = "활동이 없으면 다시 배정합니다. 예약과 잠금은 유지됩니다.";
+"Idle" = "유휴";
+"Long idle" = "장시간 유휴";
+"Likely unused" = "미사용 추정";
+"Testing or debugging" = "테스트 또는 디버깅 중";
+"No activity for %lld min" = "%lld분간 활동 없음";
+"Activity detected" = "활동 감지";

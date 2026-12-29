@@ -167,9 +167,6 @@
 "%@ won’t be assigned until its first startup finishes." = "%@ は初回起動が完了するまで割り当てられません。";
 "Check adb and emulator in the Android SDK." = "Android SDK の adb と emulator を確認してください。";
 "Couldn’t verify the running emulator’s AVD name or connection." = "起動中のエミュレータの AVD 名または接続状態を確認できません。";
-"Couldn’t check agent-device status." = "agent-device の状態を確認できません。";
-"The agent-device executable is missing." = "agent-device の実行ファイルが見つかりません。";
-"agent-device isn’t installed. Only DeviceStand reservations are checked." = "agent-device が未インストールのため、DeviceStand の予約のみ確認します。";
 "No iPhone simulator runtime is installed." = "iPhone シミュレータのランタイムがインストールされていません。";
 "Couldn’t verify the new simulator’s ID." = "新しいシミュレータの ID を確認できません。";
 "avdmanager is missing from Android SDK Command-line Tools." = "Android SDK Command-line Tools に avdmanager がありません。";
@@ -218,5 +215,13 @@
 "This connection has changed. Select the host again." = "接続が変更されました。ホストを選び直してください。";
 "Finish or cancel reservations and waiting requests before changing this connection." = "接続を変更する前に予約と待機中のリクエストを完了するか取り消してください。";
 "Remote device host is not configured." = "リモートデバイスホストが設定されていません。";
-"Install agent-device on the linked SSH host to check device ownership." = "デバイスの使用状況を確認するには、接続先に agent-device をインストールしてください。";
 "Remote hosts use existing virtual devices only." = "リモートホストでは既存の仮想デバイスのみ使用できます。";
+"Likely in use" = "使用中の可能性あり";
+"Idle timeout" = "アイドル時間";
+"Allow reassignment after inactivity. Reservations and locks stay protected." = "操作がない場合に再割り当てします。予約とロックは維持されます。";
+"Idle" = "待機中";
+"Long idle" = "長時間待機";
+"Likely unused" = "未使用の可能性";
+"Testing or debugging" = "テストまたはデバッグ中";
+"No activity for %lld min" = "%lld 分間操作なし";
+"Activity detected" = "操作を検出";

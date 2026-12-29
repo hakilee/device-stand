@@ -91,7 +91,9 @@ private func status(json: Bool) throws {
         ?? lang("Until command ends")
       state.append(lang("In use by \(holder.owner)") + " (\(end))")
     }
-    if let blocker = device.blocker {
+    if let usage = device.usage {
+      if holder == nil { state.append(usage.title(lang) + " · " + usage.detail(lang)) }
+    } else if let blocker = device.blocker {
       state.append(lang("Host: \(device.externalOwner ?? blocker)"))
     }
     if state.isEmpty {
@@ -222,7 +224,20 @@ private func run(_ arguments: ArraySlice<String>) throws {
         "\(report.host): iOS \(report.availableSlots["ios", default: 0]) free / Android \(report.availableSlots["android", default: 0]) free"
       )
       for device in report.devices {
-        let state = device.booted ? lang("Running") : lang("Off")
+        let state =
+          if report.requests.contains(where: { $0.reservation?.device.key == device.key }) {
+            lang("In Use")
+          } else if let usage = device.usage {
+            usage.title(lang)
+          } else if device.blocker == "unknown" {
+            lang("Unknown")
+          } else if device.externalOwner != nil {
+            lang("In use elsewhere")
+          } else if device.blocker != nil {
+            lang("Preparing")
+          } else {
+            device.booted ? lang("Running") : lang("Off")
+          }
         print("  \(device.name) · \(state)")
       }
       for warning in report.warnings { print("! " + warning) }

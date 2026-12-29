@@ -263,6 +263,8 @@ private struct StandMenu: View {
       let status =
         if let holder = dashboard.board.holder(of: device) {
           holder.owner
+        } else if let usage = device.usage {
+          usage.title(lang)
         } else if let owner = device.externalOwner {
           owner.standLabel
         } else if device.blocker != nil {

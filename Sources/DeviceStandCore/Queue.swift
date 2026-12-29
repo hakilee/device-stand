@@ -65,6 +65,9 @@ package struct Device: Codable, Sendable, Equatable {
   package let booted: Bool
   package var blocker: String?
   package var externalOwner: String?
+  var lastBusyAt: Date?
+  var observation: ActivitySample?
+  package var usage: UsageState?
 
   package var key: String { platform.rawValue + "/" + (platform == .ios ? id : name) }
 
@@ -86,6 +89,7 @@ package struct Inventory: Codable, Equatable, Sendable {
   package var devices: [Device] = []
   package var warnings: [String] = []
   package var checkedAt = Date.distantPast
+  var awakeTime: TimeInterval?
   var unavailableIOS: Int?
   var failedPlatforms: [Platform]?
 
@@ -93,6 +97,7 @@ package struct Inventory: Codable, Equatable, Sendable {
     failedPlatforms?.contains(platform) == true
       || devices.contains {
         $0.platform == platform && $0.blocker != nil && $0.blocker != "live-owner"
+          && $0.blocker != "activity"
       }
   }
 }
@@ -281,13 +286,14 @@ package struct Board: Codable, Equatable, Sendable {
       used[entry.deviceKey] = max(entry.endedAt, used[entry.deviceKey] ?? .distantPast)
     }
     return inventory.devices.compactMap { device in
-      guard device.booted, device.blocker == nil, holder(of: device) == nil,
+      guard device.booted, device.blocker == nil, device.usage == nil, holder(of: device) == nil,
         !waiting.contains(where: { $0.matches(device) }),
         inventory.devices.filter({ $0.platform == device.platform && $0.name == device.name })
           .count == 1,
-        let end = used[device.platform.rawValue + "/" + device.name], end <= cutoff
+        let end = used[device.platform.rawValue + "/" + device.name],
+        max(end, device.lastBusyAt ?? .distantPast) <= cutoff
       else { return nil }
-      return IdleDevice(device: device, idleSince: end)
+      return IdleDevice(device: device, idleSince: max(end, device.lastBusyAt ?? .distantPast))
     }
   }
 

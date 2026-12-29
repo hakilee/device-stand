@@ -167,9 +167,6 @@
 "%@ won’t be assigned until its first startup finishes." = "Устройство %@ будет доступно после первого запуска.";
 "Check adb and emulator in the Android SDK." = "Проверьте adb и emulator в Android SDK.";
 "Couldn’t verify the running emulator’s AVD name or connection." = "Не удалось проверить имя AVD или подключение запущенного эмулятора.";
-"Couldn’t check agent-device status." = "Не удалось проверить состояние agent-device.";
-"The agent-device executable is missing." = "Исполняемый файл agent-device не найден.";
-"agent-device isn’t installed. Only DeviceStand reservations are checked." = "agent-device не установлен. Проверяются только брони DeviceStand.";
 "No iPhone simulator runtime is installed." = "Не установлена среда выполнения симулятора iPhone.";
 "Couldn’t verify the new simulator’s ID." = "Не удалось проверить ID нового симулятора.";
 "avdmanager is missing from Android SDK Command-line Tools." = "В Android SDK Command-line Tools отсутствует avdmanager.";
@@ -218,5 +215,13 @@
 "This connection has changed. Select the host again." = "Это подключение изменилось. Выберите хост ещё раз.";
 "Finish or cancel reservations and waiting requests before changing this connection." = "Прежде чем менять подключение, завершите или отмените бронирования и ожидающие запросы.";
 "Remote device host is not configured." = "Удалённый хост устройств не настроен.";
-"Install agent-device on the linked SSH host to check device ownership." = "Установите agent-device на подключённом хосте SSH, чтобы проверить, какие устройства заняты.";
 "Remote hosts use existing virtual devices only." = "Удалённые хосты используют только существующие виртуальные устройства.";
+"Likely in use" = "Вероятно, используется";
+"Idle timeout" = "Время простоя";
+"Allow reassignment after inactivity. Reservations and locks stay protected." = "Переназначать после простоя. Брони и блокировки сохраняются.";
+"Idle" = "Простой";
+"Long idle" = "Долгий простой";
+"Likely unused" = "Вероятно свободно";
+"Testing or debugging" = "Тест или отладка";
+"No activity for %lld min" = "Нет активности %lld мин";
+"Activity detected" = "Обнаружена активность";
