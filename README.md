@@ -10,6 +10,8 @@ open "$HOME/Applications/DeviceStand.app"
 ~/.local/bin/devicestand --help
 ```
 
+After release or command exit, an unchanged app left open does not delay the next reservation. New activity, tests, debugging and host locks still block assignment. Expired reservations do not get this exception.
+
 Running devices keep their memory after a reservation ends. `devicestand reclaim` lists devices with no reservation, waiting request or host session for 60 minutes. Add `--apply` to shut them down. Devices that DeviceStand never reserved are not listed.
 
 In **Settings → General → Idle timeout**, choose 1–1440 minutes (default 20) for local and SSH pools. With the default, an unchanged app moves from **Likely in use** to **Idle** at 3 minutes, **Long idle** at 10, and **Likely unused** at 20. The last state permits reassignment, not shutdown. Reservations and host locks always take priority.

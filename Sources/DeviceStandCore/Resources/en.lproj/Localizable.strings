@@ -166,7 +166,6 @@
 "History database error: %@" = "History database error: %@";
 "%@ won’t be assigned until its first startup finishes." = "%@ won’t be assigned until its first startup finishes.";
 "Check adb and emulator in the Android SDK." = "Check adb and emulator in the Android SDK.";
-"Couldn’t verify the running emulator’s AVD name or connection." = "Couldn’t verify the running emulator’s AVD name or connection.";
 "No iPhone simulator runtime is installed." = "No iPhone simulator runtime is installed.";
 "Couldn’t verify the new simulator’s ID." = "Couldn’t verify the new simulator’s ID.";
 "avdmanager is missing from Android SDK Command-line Tools." = "avdmanager is missing from Android SDK Command-line Tools.";
