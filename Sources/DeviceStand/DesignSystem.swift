@@ -55,6 +55,7 @@ enum StandDesign {
     static let label = Font.body.weight(.medium)
     static let body = Font.body
     static let action = Font.body.weight(.semibold)
+    static let menuCount = Font.caption.weight(.semibold).monospacedDigit()
     static let note = Font.callout
     static let code = Font.body.monospaced()
   }
@@ -81,7 +82,8 @@ enum StandDesign {
     static let cardGap = Space.field
     static let cardRadius = Space.field
     static let icon = Space.section
-    static let menuIcon: CGFloat = 22
+    static let menuIcon: CGFloat = 24
+    static let menuHeight: CGFloat = 18
     static let iconGap = Space.row
     static let accessory: CGFloat = 32
     static let number: CGFloat = 64

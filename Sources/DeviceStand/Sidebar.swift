@@ -11,24 +11,59 @@ struct RelayMark: View {
 
   private static let paper = layer("Paper")
   private static let ink = layer("Ink")
-  static let menuIcon: NSImage = {
-    let renderer = ImageRenderer(content: RelayMark(menuBar: true))
-    renderer.scale = 2
-    let icon =
-      renderer.nsImage ?? NSImage(systemSymbolName: "infinity", accessibilityDescription: nil)
-    icon?.isTemplate = true
-    return icon ?? NSImage()
-  }()
+  private static var lastIcon: (waiting: Int, running: Int, image: NSImage)?
 
-  var menuBar = false
+  static func menuIcon(waiting: Int, running: Int) -> NSImage {
+    if let lastIcon, lastIcon.waiting == waiting, lastIcon.running == running {
+      return lastIcon.image
+    }
+    let renderer = ImageRenderer(
+      content:
+        HStack(alignment: .bottom, spacing: StandDesign.Space.tight) {
+          Image(
+            nsImage: ink ?? NSImage(systemSymbolName: "infinity", accessibilityDescription: nil)
+              ?? NSImage()
+          )
+          .renderingMode(.template)
+          .resizable()
+          .frame(
+            width: StandDesign.Layout.menuIcon * 1254 / 826,
+            height: StandDesign.Layout.menuIcon * 1254 / 826
+          )
+          .frame(width: StandDesign.Layout.menuIcon, height: StandDesign.Layout.menuHeight)
+          HStack(spacing: StandDesign.Space.caption) {
+            Image(systemName: "clock")
+            Text(verbatim: String(waiting))
+          }
+          HStack(spacing: StandDesign.Space.caption) {
+            Image(systemName: "play.fill")
+            Text(verbatim: String(running))
+          }
+        }
+        .font(StandDesign.TypeStyle.menuCount)
+        .foregroundStyle(StandDesign.ink)
+        .fixedSize()
+    )
+    let icon = NSImage(size: .zero)
+    for scale: CGFloat in [1, 2] {
+      renderer.scale = scale
+      guard let image = renderer.cgImage else { continue }
+      let bitmap = NSBitmapImageRep(cgImage: image)
+      if scale == 1 { icon.size = bitmap.size }
+      bitmap.size = icon.size
+      icon.addRepresentation(bitmap)
+    }
+    icon.isTemplate = true
+    lastIcon = (waiting, running, icon)
+    return icon
+  }
 
   var body: some View {
-    let width = menuBar ? StandDesign.Layout.menuIcon : StandDesign.Layout.icon
+    let width = StandDesign.Layout.icon
     ZStack {
       if let paper = Self.paper, let ink = Self.ink {
         Image(nsImage: paper)
           .resizable()
-          .opacity(menuBar ? 0.3 : 1)
         Image(nsImage: ink)
           .renderingMode(.template)
           .resizable()

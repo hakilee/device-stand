@@ -43,6 +43,15 @@ final class Dashboard {
     return ids.map(scope(for:))
   }
 
+  var queueCounts: (waiting: Int, running: Int) {
+    deviceScopes.reduce(into: (waiting: 0, running: 0)) { total, scope in
+      guard scope.offline == nil else { return }
+      for request in scope.board.requests {
+        if request.reservation == nil { total.waiting += 1 } else { total.running += 1 }
+      }
+    }
+  }
+
   func scope(for id: String) -> DeviceScope {
     DeviceScope(
       id: id,
@@ -232,14 +241,22 @@ struct DeviceStandApp: App {
       }
     }
 
+    let counts = dashboard.queueCounts
+    let summary =
+      lang("Waiting: \(counts.waiting)") + " · " + lang("In Use") + ": " + String(counts.running)
     MenuBarExtra(isInserted: $showInMenuBar) {
-      StandMenu(dashboard: dashboard, bookingOpen: booking != nil, showSettings: showSettings)
-        .environment(\.appLanguage, lang)
-        .environment(\.locale, selection?.locale ?? .autoupdatingCurrent)
+      StandMenu(
+        dashboard: dashboard,
+        summary: summary,
+        bookingOpen: booking != nil,
+        showSettings: showSettings
+      )
+      .environment(\.appLanguage, lang)
+      .environment(\.locale, selection?.locale ?? .autoupdatingCurrent)
     } label: {
-      Image(nsImage: RelayMark.menuIcon)
+      Image(nsImage: RelayMark.menuIcon(waiting: counts.waiting, running: counts.running))
         .renderingMode(.template)
-        .accessibilityLabel("DeviceStand")
+        .accessibilityLabel("DeviceStand, " + summary)
     }
   }
 }
@@ -247,6 +264,7 @@ struct DeviceStandApp: App {
 private struct StandMenu: View {
   @Environment(\.appLanguage) private var lang
   let dashboard: Dashboard
+  let summary: String
   let bookingOpen: Bool
   let showSettings: () -> Void
   @Environment(\.openWindow) private var openWindow
@@ -274,10 +292,8 @@ private struct StandMenu: View {
         }
       Text("\(device.name.standLabel): \(status)")
     }
-    Text(
-      lang("Waiting: \(dashboard.board.waiting.count)")
-        + " (\(dashboard.board.settings.policy.title(in: lang)))"
-    )
+    Text(summary)
+    if !dashboard.showingAllHosts { Text(dashboard.board.settings.policy.title(in: lang)) }
     Divider()
     Button(lang("Refresh")) { Task { await dashboard.refresh(force: true) } }
       .keyboardShortcut("r")
