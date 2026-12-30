@@ -114,6 +114,11 @@ package enum Stand {
         board.settings.androidLimit = board.inventory.devices.count { $0.platform == .android }
         board.creationFailures = nil
       }
+      do {
+        board.endClosedSessions(using: try Plugin.installed())
+      } catch {
+        board.inventory.warnings.append(error.localizedDescription)
+      }
       try board.prune(now: Date())
       if scheduling, let platform = board.admit(caller: caller, now: Date()),
         RemoteHost.current == nil
@@ -208,6 +213,7 @@ package enum Stand {
     for index in snapshot.requests.indices {
       snapshot.requests[index].client = nil
       snapshot.requests[index].borrower = nil
+      snapshot.requests[index].session = nil
     }
     return snapshot
   }

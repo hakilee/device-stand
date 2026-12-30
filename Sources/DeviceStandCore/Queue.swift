@@ -206,6 +206,10 @@ package struct Reservation: Codable, Equatable, Sendable {
   }
 }
 
+struct HostSession: Codable, Equatable, Sendable {
+  var closedAt: Date?
+}
+
 package struct Request: Codable, Identifiable, Equatable, Sendable {
   package let id: String
   package let owner: String
@@ -218,6 +222,7 @@ package struct Request: Codable, Identifiable, Equatable, Sendable {
   package var reservation: Reservation?
   var client: Client?
   var borrower: Client?
+  var session: HostSession?
   package var bypasses: Int?
   var requestApp: RequestApp?
 
@@ -336,7 +341,11 @@ package struct Board: Codable, Equatable, Sendable {
     }
   }
 
-  private mutating func finish(at index: Int, now: Date, processExited: Bool = false) {
+  mutating func finish(
+    at index: Int,
+    now: Date,
+    reason: CompletedReservation.Reason = .returned
+  ) {
     let request = requests.remove(at: index)
     inventory.needsRefresh = true
     guard let lease = request.reservation else { return }
@@ -345,7 +354,7 @@ package struct Board: Codable, Equatable, Sendable {
       request: request,
       lease: lease,
       now: now,
-      processExited: processExited
+      reason: reason
     )
     pendingHistory?.append(entry)
     let key = lease.device.key
@@ -371,7 +380,7 @@ package struct Board: Codable, Equatable, Sendable {
       } else if let client = request.client,
         try Client.lookup(client.pid)?.started != client.started
       {
-        finish(at: index, now: now, processExited: true)
+        finish(at: index, now: now, reason: .borrowerExited)
       }
     }
   }
@@ -453,6 +462,7 @@ package struct Board: Codable, Equatable, Sendable {
         )
       }
       requests[index].reservation?.expiresAt = max(end, now).addingTimeInterval(Double(extend))
+      requests[index].session = nil
     } else {
       finish(at: index, now: now)
     }

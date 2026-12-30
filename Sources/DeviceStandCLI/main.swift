@@ -16,6 +16,7 @@ private let usage = """
     devicestand release <LEASE> [--json]
     devicestand run ios|android [OPTIONS] -- <COMMAND> [ARGS ...]
     devicestand reclaim [--idle-minutes MIN] [--apply] [--json]
+    devicestand plugin list|add <FILE>|remove <ID> [--json]
 
   \(lang("Options"))
     --device ID|NAME   \(lang("Select an existing device. Default: first available."))
@@ -34,6 +35,7 @@ private let usage = """
   \(lang("If the borrowing terminal, or Claude Code or Codex running in it, exits, acquire releases the device automatically. In T3 Code, unreleased devices return when the reservation expires."))
   \(lang("For one command, run releases the device automatically. Press Ctrl+C to stop waiting."))
   \(lang("reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down."))
+  \(lang("Plugins are optional JSON files that release a device after its host session closes."))
   \(lang("New devices are created within the limit. Only new iOS simulators boot once for registration."))
   """
 
@@ -202,7 +204,9 @@ private func run(_ arguments: ArraySlice<String>) throws {
     return
   }
   let invalid = StandError(lang("For usage, run devicestand --help."), code: EX_USAGE)
-  guard ["status", "config", "acquire", "run", "renew", "release", "reclaim"].contains(action)
+  guard
+    ["status", "config", "acquire", "run", "renew", "release", "reclaim", "plugin"]
+      .contains(action)
   else {
     throw invalid
   }
@@ -273,6 +277,27 @@ private func run(_ arguments: ArraySlice<String>) throws {
     print(lang("Scheduling") + ": \(settings.policy.title(in: lang)) (\(settings.policy.rawValue))")
     if settings.policy == .balanced {
       print(settings.prioritySummary(in: lang))
+    }
+    return
+  }
+  if action == "plugin" {
+    if args.last == "--json" {
+      json = true
+      args.removeLast()
+    }
+    let plugins: [Plugin]
+    switch (args.popFirst(), args.popFirst(), args.isEmpty) {
+    case ("list", nil, true): plugins = try Plugin.installed()
+    case ("add", let path?, true): plugins = [try Plugin.add(path)]
+    case ("remove", let id?, true):
+      try Plugin.remove(id)
+      plugins = try Plugin.installed()
+    default: throw invalid
+    }
+    if json { return try printJSON(plugins) }
+    if plugins.isEmpty { print(lang("No plugins installed.")) }
+    for plugin in plugins {
+      print("\(plugin.id)  \(plugin.name)  \(plugin.releaseAfterSessionCloseSeconds)s")
     }
     return
   }

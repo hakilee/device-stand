@@ -170,6 +170,7 @@ private struct CompletedRow: View {
     case .expired: lang("Expired")
     case .commandEnded: lang("Command ended")
     case .borrowerExited: lang("Terminal closed")
+    case .sessionClosed: lang("Session closed")
     }
   }
 

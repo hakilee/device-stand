@@ -446,6 +446,55 @@ struct QueueTests {
     #expect(board.inventory.returnedKeys?.contains(phone.key) != true)
   }
 
+  @Test func pluginReturnsOnlyItsRequestersDeviceAfterTheSessionStaysClosed() throws {
+    let manifest = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("Plugins/t3.json")
+    let plugin = try Plugin.read(manifest)
+    func observe(_ board: inout Board, _ seconds: TimeInterval, _ blocker: String?) {
+      for index in board.inventory.devices.indices {
+        board.inventory.devices[index].blocker = blocker
+      }
+      board.inventory.checkedAt = now.addingTimeInterval(seconds)
+      board.endClosedSessions(using: [plugin])
+    }
+    var board = Board()
+    board.inventory.devices = [phone, tablet]
+    var mine = ticket("mine", target: phone, duration: 3600)
+    mine.requestApp = .t3
+    var other = ticket("other", target: tablet, duration: 3600)
+    other.requestApp = .claude
+    board.requests = [mine, other]
+    board.admit(caller: mine.id, now: now)
+    board.admit(caller: other.id, now: now)
+    observe(&board, 0, nil)
+    observe(&board, 600, nil)
+    #expect(board.holder(of: phone)?.id == mine.id)
+    observe(&board, 610, "live-owner")
+    observe(&board, 620, "activity")
+    observe(&board, 790, "live-owner")
+    observe(&board, 800, nil)
+    observe(&board, 979, nil)
+    observe(&board, 990, "unknown")
+    #expect(board.holder(of: phone)?.id == mine.id)
+
+    var renewed = board
+    try renewed.change(
+      id: mine.id,
+      source: .acquire,
+      extend: 60,
+      now: now.addingTimeInterval(990)
+    )
+    observe(&renewed, 1000, nil)
+    #expect(renewed.holder(of: phone)?.id == mine.id)
+
+    observe(&board, 1000, nil)
+    #expect(board.holder(of: phone) == nil)
+    #expect(board.holder(of: tablet)?.id == other.id)
+    #expect(board.pendingHistory?.map(\.reason) == [.sessionClosed])
+    #expect(board.inventory.returnedKeys == [phone.key])
+  }
+
   @Test func historyOnlyIncludesAssignedWorkAndPaginatesAfterFiltering() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)

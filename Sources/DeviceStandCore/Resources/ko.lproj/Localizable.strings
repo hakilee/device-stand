@@ -116,6 +116,7 @@
 "Expired" = "시간 만료";
 "Command ended" = "명령 종료";
 "Terminal closed" = "터미널 종료";
+"Session closed" = "세션 종료";
 
 "Personal use" = "직접 사용";
 "Reserve a Device" = "기기 예약";
@@ -189,6 +190,11 @@
 "Reservation not found. It was released, expired or the key is incorrect." = "예약을 찾을 수 없습니다. 이미 반납했거나 시간이 만료됐거나 키가 올바르지 않습니다.";
 "Only timed reservations can be extended, by 1–86400 seconds." = "시간제 예약만 1~86400초 연장할 수 있습니다.";
 "reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down." = "reclaim은 마지막 예약이 끝난 뒤 예약과 세션이 없는 실행 중 기기를 표시합니다. --apply를 추가하면 종료합니다.";
+"Plugins are optional JSON files that release a device after its host session closes." = "플러그인은 호스트 세션이 닫힌 뒤 기기를 반납하는 선택형 JSON 파일입니다.";
+"No plugins installed." = "설치된 플러그인이 없습니다.";
+"Couldn’t read plugin %@." = "%@ 플러그인을 읽을 수 없습니다.";
+"Remove plugin %@ first." = "먼저 %@ 플러그인을 제거하세요.";
+"Plugin not found: %@" = "플러그인을 찾을 수 없습니다: %@";
 "No idle devices." = "유휴 기기가 없습니다.";
 "Idle since %@" = "%@부터 유휴";
 "Shut down" = "종료됨";

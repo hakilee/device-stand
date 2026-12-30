@@ -116,6 +116,7 @@
 "Expired" = "已到期";
 "Command ended" = "指令已結束";
 "Terminal closed" = "終端機已關閉";
+"Session closed" = "工作階段已關閉";
 
 "Personal use" = "個人使用";
 "Reserve a Device" = "預約裝置";
@@ -189,6 +190,11 @@
 "Reservation not found. It was released, expired or the key is incorrect." = "找不到預約。可能已歸還、已到期或金鑰不正確。";
 "Only timed reservations can be extended, by 1–86400 seconds." = "只有限時預約能延長，延長時間為 1 到 86400 秒。";
 "reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down." = "reclaim 會列出上次預約結束後沒有預約或工作階段的執行中裝置。加上 --apply 可將其關機。";
+"Plugins are optional JSON files that release a device after its host session closes." = "外掛程式是選用的 JSON 檔案，會在主機工作階段關閉後歸還裝置。";
+"No plugins installed." = "未安裝外掛程式。";
+"Couldn’t read plugin %@." = "無法讀取外掛程式 %@。";
+"Remove plugin %@ first." = "請先移除外掛程式 %@。";
+"Plugin not found: %@" = "找不到外掛程式：%@";
 "No idle devices." = "沒有閒置裝置。";
 "Idle since %@" = "自 %@ 起閒置";
 "Shut down" = "已關閉";
