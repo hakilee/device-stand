@@ -77,8 +77,23 @@
 "Device ID copied" = "ID do dispositivo copiado";
 "Copy Reservation Command" = "Copiar comando de reserva";
 "Reservation command copied" = "Comando de reserva copiado";
-"Copy options for %@" = "Opções de cópia de %@";
-"Copy the device ID or reservation command for %@" = "Copiar o ID ou o comando de reserva de %@";
+"Options for %@" = "Opções de %@";
+"Add Device" = "Adicionar dispositivo";
+"Start" = "Iniciar";
+"Shut Down" = "Desligar";
+"Delete" = "Excluir";
+"Delete %@?" = "Excluir %@?";
+"Shut down %@?" = "Desligar %@?";
+"The device and all of its apps and data are permanently deleted." = "O dispositivo e todos os seus apps e dados serão excluídos permanentemente.";
+"Running apps and tests will stop. Installed apps and data are kept." = "Os apps e testes em execução serão interrompidos. Os apps instalados e os dados serão mantidos.";
+"This device is in use. Release it and close its sessions first." = "Este dispositivo está em uso. Libere-o e feche as sessões primeiro.";
+"%@ stopped right after starting. Try Android Studio." = "%@ foi encerrado logo após iniciar. Tente pelo Android Studio.";
+"Shut down the device first." = "Desligue o dispositivo primeiro.";
+"A waiting task needs this device. Cancel the request first." = "Uma tarefa em espera precisa deste dispositivo. Cancele a solicitação primeiro.";
+"Only devices on this Mac can be managed." = "Somente dispositivos deste Mac podem ser gerenciados.";
+"The device limit is reached. Raise the limit in Settings first." = "O limite de dispositivos foi atingido. Aumente-o primeiro nos Ajustes.";
+"Use device to add, start, shut down or delete devices on this Mac." = "Use device para adicionar, iniciar, desligar ou excluir dispositivos neste Mac.";
+"Add --yes to permanently delete the device and its data." = "Adicione --yes para excluir permanentemente o dispositivo e seus dados.";
 
 "Shortest first. Priority after %lld min or %lld skips." = "Tarefas curtas primeiro. Prioridade após %lld min ou %lld ultrapassagens.";
 "Shortest first. Priority after %lld min or one skip." = "Tarefas curtas primeiro. Prioridade após %lld min ou uma ultrapassagem.";

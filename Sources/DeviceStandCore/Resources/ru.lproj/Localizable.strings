@@ -77,8 +77,23 @@
 "Device ID copied" = "ID устройства скопирован";
 "Copy Reservation Command" = "Скопировать команду бронирования";
 "Reservation command copied" = "Команда бронирования скопирована";
-"Copy options for %@" = "Параметры копирования для %@";
-"Copy the device ID or reservation command for %@" = "Скопировать ID или команду бронирования для %@";
+"Options for %@" = "Параметры %@";
+"Add Device" = "Добавить устройство";
+"Start" = "Запустить";
+"Shut Down" = "Выключить";
+"Delete" = "Удалить";
+"Delete %@?" = "Удалить %@?";
+"Shut down %@?" = "Выключить %@?";
+"The device and all of its apps and data are permanently deleted." = "Устройство, все его приложения и данные будут удалены безвозвратно.";
+"Running apps and tests will stop. Installed apps and data are kept." = "Запущенные приложения и тесты будут остановлены. Установленные приложения и данные сохранятся.";
+"This device is in use. Release it and close its sessions first." = "Устройство используется. Сначала освободите его и закройте сеансы.";
+"%@ stopped right after starting. Try Android Studio." = "%@ завершил работу сразу после запуска. Попробуйте Android Studio.";
+"Shut down the device first." = "Сначала выключите устройство.";
+"A waiting task needs this device. Cancel the request first." = "Это устройство нужно ожидающей задаче. Сначала отмените запрос.";
+"Only devices on this Mac can be managed." = "Управлять можно только устройствами на этом Mac.";
+"The device limit is reached. Raise the limit in Settings first." = "Достигнут лимит устройств. Сначала увеличьте его в настройках.";
+"Use device to add, start, shut down or delete devices on this Mac." = "Команда device добавляет, запускает, выключает и удаляет устройства на этом Mac.";
+"Add --yes to permanently delete the device and its data." = "Добавьте --yes, чтобы безвозвратно удалить устройство и его данные.";
 
 "Shortest first. Priority after %lld min or %lld skips." = "Сначала короткие. Приоритет после %lld мин ожидания или %lld пропусков.";
 "Shortest first. Priority after %lld min or one skip." = "Сначала короткие. Приоритет после %lld мин ожидания или одного пропуска.";

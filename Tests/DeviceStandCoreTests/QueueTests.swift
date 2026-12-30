@@ -495,6 +495,38 @@ struct QueueTests {
     #expect(board.inventory.returnedKeys == [phone.key])
   }
 
+  @Test func managementNeverTouchesReservedSessionOrAwaitedDevices() throws {
+    var board = Board()
+    board.inventory.devices = [phone, tablet]
+    func allowed(_ action: DeviceAction, _ index: Int, override: Bool = false) -> Bool {
+      (try? board.checkManagement(
+        action,
+        of: board.inventory.devices[index],
+        overridingActivity: override
+      )) != nil
+    }
+    #expect(allowed(.shutdown, 0))
+    #expect(!allowed(.delete, 0))
+    #expect(allowed(.delete, 1))
+    for blocker in ["activity", "unknown"] {
+      board.inventory.devices[0].blocker = blocker
+      #expect(!allowed(.shutdown, 0))
+      #expect(allowed(.shutdown, 0, override: true))
+    }
+    board.inventory.failedPlatforms = Platform.allCases
+    #expect(!allowed(.shutdown, 0, override: true))
+    board.inventory.failedPlatforms = []
+    board.inventory.devices[0].blocker = "live-owner"
+    #expect(!allowed(.shutdown, 0, override: true))
+
+    let waiting = ticket("waiting", target: tablet)
+    board.requests = [waiting]
+    #expect(allowed(.start, 1))
+    #expect(!allowed(.delete, 1, override: true))
+    board.admit(caller: waiting.id, now: now)
+    #expect(!allowed(.start, 1, override: true))
+  }
+
   @Test func historyOnlyIncludesAssignedWorkAndPaginatesAfterFiltering() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)

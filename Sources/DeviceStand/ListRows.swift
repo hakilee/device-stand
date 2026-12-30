@@ -8,6 +8,7 @@ struct DeviceRow: View {
   let atLimit: Bool
   let remote: RemoteHost?
   let book: () -> Void
+  let manage: (DeviceAction) -> Void
   @State private var hovering = false
   @State private var confirmation: String?
 
@@ -86,15 +87,28 @@ struct DeviceRow: View {
             message: lang("Reservation command copied")
           )
         }
+        if remote == nil {
+          Divider()
+          Group {
+            if device.booted {
+              Button(lang("Shut Down") + "…") { manage(.shutdown) }
+            } else {
+              Button(lang("Start")) { manage(.start) }
+            }
+            Button(lang("Delete") + "…", role: .destructive) { manage(.delete) }
+              .disabled(device.booted)
+          }
+          .disabled(holder != nil || device.blocker == "live-owner")
+        }
       } label: {
-        Label(lang("Copy options for \(name)"), systemImage: "ellipsis")
+        Label(lang("Options for \(name)"), systemImage: "ellipsis")
           .labelStyle(.iconOnly)
           .font(StandDesign.TypeStyle.label)
       }
       .menuStyle(.borderlessButton)
       .menuIndicator(.hidden)
       .frame(width: StandDesign.Layout.accessory, height: StandDesign.Layout.accessory)
-      .help(lang("Copy the device ID or reservation command for \(name)"))
+      .help(lang("Options for \(name)"))
       if #available(macOS 26, *) {
         more.glassEffect(.regular.interactive(), in: .circle)
       } else {

@@ -14,6 +14,19 @@ After release or command exit, an unchanged app left open does not delay the nex
 
 If you forget to release a device, closing the terminal that ran `acquire` returns it. When Claude Code or Codex runs in a terminal, exiting the agent is enough. Pressing Ctrl+C at a shell prompt does not close the terminal, so use `devicestand run` to return a device when a command stops. T3 Code replaces agent processes during a thread, so its reservations, like those made without an interactive terminal, last until `release` or expiry, unless you add the T3 Code plugin.
 
+### Manage devices
+
+Choose **Add Device** above a device list, or open a device's menu to start, shut down or delete it. The CLI does the same:
+
+```sh
+~/.local/bin/devicestand device add android
+~/.local/bin/devicestand device start <ID|NAME>
+~/.local/bin/devicestand device shutdown <ID|NAME>
+~/.local/bin/devicestand device delete <ID|NAME> --yes
+```
+
+Deleting a device permanently removes its apps and data. A device must be off before you delete it. Reserved devices and devices with a host session cannot be changed. The app asks before it shuts down a device that looks active, and the CLI refuses. Adding a device stops at the device limit, and a waiting task can create a new device while there is room under that limit. Only devices on this Mac can be managed.
+
 ### Plugins
 
 Plugins are optional and off until you add them. For T3 Code:

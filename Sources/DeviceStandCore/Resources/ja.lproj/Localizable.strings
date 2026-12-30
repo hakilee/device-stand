@@ -77,8 +77,23 @@
 "Device ID copied" = "デバイス ID をコピーしました";
 "Copy Reservation Command" = "予約コマンドをコピー";
 "Reservation command copied" = "予約コマンドをコピーしました";
-"Copy options for %@" = "%@ のコピーオプション";
-"Copy the device ID or reservation command for %@" = "%@ のデバイス ID または予約コマンドをコピー";
+"Options for %@" = "%@ のオプション";
+"Add Device" = "デバイスを追加";
+"Start" = "起動";
+"Shut Down" = "終了";
+"Delete" = "削除";
+"Delete %@?" = "%@ を削除しますか？";
+"Shut down %@?" = "%@ を終了しますか？";
+"The device and all of its apps and data are permanently deleted." = "デバイスと、その中のすべてのアプリとデータが完全に削除されます。";
+"Running apps and tests will stop. Installed apps and data are kept." = "実行中のアプリとテストは停止します。インストール済みのアプリとデータは保持されます。";
+"This device is in use. Release it and close its sessions first." = "このデバイスは使用中です。先に解放し、セッションを閉じてください。";
+"%@ stopped right after starting. Try Android Studio." = "%@ は起動直後に終了しました。Android Studio で起動してみてください。";
+"Shut down the device first." = "先にデバイスを終了してください。";
+"A waiting task needs this device. Cancel the request first." = "このデバイスを待っているタスクがあります。先にリクエストを取り消してください。";
+"Only devices on this Mac can be managed." = "管理できるのはこの Mac のデバイスのみです。";
+"The device limit is reached. Raise the limit in Settings first." = "デバイスの上限に達しました。先に設定で上限を増やしてください。";
+"Use device to add, start, shut down or delete devices on this Mac." = "device で、この Mac のデバイスを追加、起動、終了、削除できます。";
+"Add --yes to permanently delete the device and its data." = "デバイスとデータを完全に削除するには --yes を追加してください。";
 
 "Shortest first. Priority after %lld min or %lld skips." = "短い順。%lld 分待つか %lld 回追い越されると優先されます。";
 "Shortest first. Priority after %lld min or one skip." = "短い順。%lld 分待つか一度追い越されると優先されます。";

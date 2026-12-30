@@ -16,6 +16,9 @@ private let usage = """
     devicestand release <LEASE> [--json]
     devicestand run ios|android [OPTIONS] -- <COMMAND> [ARGS ...]
     devicestand reclaim [--idle-minutes MIN] [--apply] [--json]
+    devicestand device add ios|android
+    devicestand device start|shutdown <ID|NAME>
+    devicestand device delete <ID|NAME> --yes
     devicestand plugin list|add <FILE>|remove <ID> [--json]
 
   \(lang("Options"))
@@ -35,6 +38,7 @@ private let usage = """
   \(lang("If the borrowing terminal, or Claude Code or Codex running in it, exits, acquire releases the device automatically. In T3 Code, unreleased devices return when the reservation expires."))
   \(lang("For one command, run releases the device automatically. Press Ctrl+C to stop waiting."))
   \(lang("reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down."))
+  \(lang("Use device to add, start, shut down or delete devices on this Mac."))
   \(lang("Plugins are optional JSON files that release a device after its host session closes."))
   \(lang("New devices are created within the limit. Only new iOS simulators boot once for registration."))
   """
@@ -205,7 +209,7 @@ private func run(_ arguments: ArraySlice<String>) throws {
   }
   let invalid = StandError(lang("For usage, run devicestand --help."), code: EX_USAGE)
   guard
-    ["status", "config", "acquire", "run", "renew", "release", "reclaim", "plugin"]
+    ["status", "config", "acquire", "run", "renew", "release", "reclaim", "plugin", "device"]
       .contains(action)
   else {
     throw invalid
@@ -279,6 +283,26 @@ private func run(_ arguments: ArraySlice<String>) throws {
       print(settings.prioritySummary(in: lang))
     }
     return
+  }
+  if action == "device" {
+    guard let verb = args.popFirst(), let value = args.popFirst() else { throw invalid }
+    if verb == "add" {
+      guard let platform = Platform(rawValue: value), args.isEmpty else { throw invalid }
+      try Stand.addDevice(platform)
+    } else {
+      guard let change = DeviceAction(rawValue: verb) else { throw invalid }
+      if change == .delete {
+        guard args.popFirst() == "--yes" else {
+          throw StandError(
+            lang("Add --yes to permanently delete the device and its data."),
+            code: EX_USAGE
+          )
+        }
+      }
+      guard args.isEmpty else { throw invalid }
+      try Stand.manage(change, device: value)
+    }
+    return try status(json: false)
   }
   if action == "plugin" {
     if args.last == "--json" {
