@@ -261,6 +261,53 @@ struct Discovery {
     }
   }
 
+  private func avdManager() throws -> String {
+    let tools = sdk + "/cmdline-tools"
+    let versions = (try? files.contentsOfDirectory(atPath: tools)) ?? []
+    let candidates =
+      (["latest"] + versions.sorted { $0.localizedStandardCompare($1) == .orderedDescending })
+      .map { tools + "/" + $0 + "/bin/avdmanager" }
+    guard let manager = candidates.first(where: files.isExecutableFile(atPath:)) else {
+      throw StandError(
+        AppLanguage.current("avdmanager is missing from Android SDK Command-line Tools.")
+      )
+    }
+    return manager
+  }
+
+  func start(_ device: Device) throws {
+    switch device.platform {
+    case .ios:
+      _ = try output("/usr/bin/xcrun", ["simctl", "boot", device.id], creating: true)
+    case .android:
+      let script = #"""
+        nohup "$0" -avd "$1" </dev/null >/dev/null 2>&1 &
+        sleep 2
+        kill -0 "$!"
+        """#
+      do {
+        _ = try output("/bin/sh", ["-c", script, sdk + "/emulator/emulator", device.name])
+      } catch {
+        throw StandError(
+          AppLanguage.current("\(device.name) stopped right after starting. Try Android Studio.")
+        )
+      }
+    }
+  }
+
+  func delete(_ device: Device) throws {
+    switch device.platform {
+    case .ios:
+      _ = try output("/usr/bin/xcrun", ["simctl", "delete", device.id], creating: true)
+    case .android:
+      _ = try output(
+        avdManager(),
+        ["--silent", "delete", "avd", "--name", device.name],
+        creating: true
+      )
+    }
+  }
+
   func create(_ platform: Platform, inventory: Inventory) throws -> String {
     guard remote == nil else {
       throw StandError(AppLanguage.current("Remote hosts use existing virtual devices only."))
@@ -320,16 +367,7 @@ struct Discovery {
 
     case .android:
       let name = uniqueName("DeviceStand_Android_")
-      let tools = sdk + "/cmdline-tools"
-      let versions = (try? files.contentsOfDirectory(atPath: tools)) ?? []
-      let candidates =
-        (["latest"] + versions.sorted { $0.localizedStandardCompare($1) == .orderedDescending })
-        .map { tools + "/" + $0 + "/bin/avdmanager" }
-      guard let manager = candidates.first(where: files.isExecutableFile(atPath:)) else {
-        throw StandError(
-          AppLanguage.current("avdmanager is missing from Android SDK Command-line Tools.")
-        )
-      }
+      let manager = try avdManager()
       #if arch(arm64)
         let abi = "arm64-v8a"
       #else

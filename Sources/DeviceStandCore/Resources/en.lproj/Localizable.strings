@@ -77,8 +77,23 @@
 "Device ID copied" = "Device ID copied";
 "Copy Reservation Command" = "Copy Reservation Command";
 "Reservation command copied" = "Reservation command copied";
-"Copy options for %@" = "Copy options for %@";
-"Copy the device ID or reservation command for %@" = "Copy the device ID or reservation command for %@";
+"Options for %@" = "Options for %@";
+"Add Device" = "Add Device";
+"Start" = "Start";
+"Shut Down" = "Shut Down";
+"Delete" = "Delete";
+"Delete %@?" = "Delete %@?";
+"Shut down %@?" = "Shut down %@?";
+"The device and all of its apps and data are permanently deleted." = "The device and all of its apps and data are permanently deleted.";
+"Running apps and tests will stop. Installed apps and data are kept." = "Running apps and tests will stop. Installed apps and data are kept.";
+"This device is in use. Release it and close its sessions first." = "This device is in use. Release it and close its sessions first.";
+"%@ stopped right after starting. Try Android Studio." = "%@ stopped right after starting. Try Android Studio.";
+"Shut down the device first." = "Shut down the device first.";
+"A waiting task needs this device. Cancel the request first." = "A waiting task needs this device. Cancel the request first.";
+"Only devices on this Mac can be managed." = "Only devices on this Mac can be managed.";
+"The device limit is reached. Raise the limit in Settings first." = "The device limit is reached. Raise the limit in Settings first.";
+"Use device to add, start, shut down or delete devices on this Mac." = "Use device to add, start, shut down or delete devices on this Mac.";
+"Add --yes to permanently delete the device and its data." = "Add --yes to permanently delete the device and its data.";
 
 "Shortest first. Priority after %lld min or %lld skips." = "Shortest first. Priority after %lld min or %lld skips.";
 "Shortest first. Priority after %lld min or one skip." = "Shortest first. Priority after %lld min or one skip.";

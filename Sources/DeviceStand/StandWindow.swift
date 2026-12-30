@@ -35,6 +35,12 @@ struct StandWindow: View {
   @Binding var showInMenuBar: Bool
   @State private var preferences = SettingsPage.Editor()
   @State private var historyHostID: String?
+  private struct PendingAction {
+    let action: DeviceAction
+    let device: Device
+  }
+
+  @State private var pendingAction: PendingAction?
   @State private var showQueueAfterBooking = false
   @AppStorage("sidebarWidth") private var sidebarWidth = StandDesign.Sidebar.defaultWidth
   @GestureState private var resizeOffset: CGFloat = 0
@@ -258,12 +264,21 @@ struct StandWindow: View {
     .help(lang("New Reservation") + " (⌘N)")
   }
 
+  private func perform(_ action: DeviceAction, on device: Device) {
+    Task {
+      _ = await model.submit(hostId: "local") {
+        try Stand.manage(action, device: device.key, overridingActivity: true)
+      }
+    }
+  }
+
   private var devices: some View {
     ForEach(model.deviceScopes) { scope in
       ForEach(scope.platforms.filter { page.platform == nil || page.platform == $0 }, id: \.self) {
         platform in
         let pool = scope.board
         let entries = pool.inventory.devices.filter { $0.platform == platform }
+        let full = pool.deviceCount(platform) >= pool.settings.limit(platform)
         StandCard(
           title: page.platform == nil ? platform.deviceTitle(in: lang) : lang("Registered Devices"),
           hostBadge: model.showingAllHosts ? StandHostBadge(name: scope.name, id: scope.id) : nil
@@ -273,6 +288,19 @@ struct StandWindow: View {
             StandBadge(text: lang("Limit: \(pool.settings.limit(platform))"))
           }
           .accessibilityElement(children: .combine)
+          if scope.remote == nil {
+            Button(lang("Add Device"), systemImage: "plus") {
+              Task {
+                _ = await model.submit(hostId: scope.id) { try Stand.addDevice(platform) }
+              }
+            }
+            .disabled(model.saving || scope.offline != nil || full)
+            .help(
+              full
+                ? lang("The device limit is reached. Raise the limit in Settings first.")
+                : lang("Add Device")
+            )
+          }
         } content: {
           if entries.isEmpty {
             let message =
@@ -290,12 +318,18 @@ struct StandWindow: View {
               device: device,
               holder: pool.holder(of: device),
               atLimit: pool.availableSlots(platform) == 0,
-              remote: scope.remote
-            ) {
-              booking = Booking(device: device.key, hostId: scope.id)
-            }
+              remote: scope.remote,
+              book: { booking = Booking(device: device.key, hostId: scope.id) },
+              manage: { action in
+                if action == .start {
+                  perform(action, on: device)
+                } else {
+                  pendingAction = PendingAction(action: action, device: device)
+                }
+              }
+            )
             .modifier(ListRow(first: device.key == entries.first?.key))
-            .disabled(scope.offline != nil)
+            .disabled(scope.offline != nil || model.saving)
           }
         }
       }
@@ -456,6 +490,32 @@ struct StandWindow: View {
       ) {
         showQueueAfterBooking = true
       }
+    }
+    .confirmationDialog(
+      pendingAction.map { pending in
+        let name = pending.device.name.standLabel
+        return pending.action == .delete ? lang("Delete \(name)?") : lang("Shut down \(name)?")
+      } ?? "",
+      isPresented: Binding(
+        get: { pendingAction != nil },
+        set: { if !$0 { pendingAction = nil } }
+      ),
+      titleVisibility: .visible,
+      presenting: pendingAction
+    ) { pending in
+      Button(
+        pending.action == .delete ? lang("Delete") : lang("Shut Down"),
+        role: .destructive
+      ) {
+        perform(pending.action, on: pending.device)
+      }
+      Button(lang("Cancel"), role: .cancel) {}
+    } message: { pending in
+      Text(
+        pending.action == .delete
+          ? lang("The device and all of its apps and data are permanently deleted.")
+          : lang("Running apps and tests will stop. Installed apps and data are kept.")
+      )
     }
     .alert(
       lang("Couldn’t complete the action"),

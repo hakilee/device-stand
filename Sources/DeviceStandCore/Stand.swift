@@ -25,7 +25,7 @@ package struct Order: Sendable {
 }
 
 package enum Stand {
-  private enum Refresh { case force, poll, enqueue, none }
+  enum Refresh { case force, poll, enqueue, none }
 
   private static func directory() throws -> URL {
     let files = FileManager.default
@@ -55,7 +55,7 @@ package enum Stand {
   }
 
   @discardableResult
-  private static func transaction<T>(
+  static func transaction<T>(
     _ refresh: Refresh,
     serveApp: Bool = false,
     caller: String? = nil,
@@ -242,15 +242,7 @@ package enum Stand {
       }
       var target: String?
       if let device = order.device {
-        let matches = choices.filter { $0.id == device || $0.name == device || $0.key == device }
-        guard matches.count == 1, let match = matches.first else {
-          throw StandError(
-            AppLanguage.current(
-              "Device missing or name not unique. Check the ID with devicestand status."
-            )
-          )
-        }
-        target = match.key
+        target = try board.inventory.device(matching: device, on: order.platform).key
       }
       guard let client = try Client.lookup(getpid()) else {
         throw StandError(AppLanguage.current("Couldn’t identify the requesting process."))

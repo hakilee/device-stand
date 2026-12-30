@@ -77,8 +77,23 @@
 "Device ID copied" = "已复制设备 ID";
 "Copy Reservation Command" = "复制预约命令";
 "Reservation command copied" = "已复制预约命令";
-"Copy options for %@" = "%@ 的复制选项";
-"Copy the device ID or reservation command for %@" = "复制 %@ 的设备 ID 或预约命令";
+"Options for %@" = "%@ 的选项";
+"Add Device" = "添加设备";
+"Start" = "启动";
+"Shut Down" = "关机";
+"Delete" = "删除";
+"Delete %@?" = "要删除 %@ 吗？";
+"Shut down %@?" = "要关闭 %@ 吗？";
+"The device and all of its apps and data are permanently deleted." = "设备及其所有应用和数据将被永久删除。";
+"Running apps and tests will stop. Installed apps and data are kept." = "正在运行的应用和测试会停止。已安装的应用和数据会保留。";
+"This device is in use. Release it and close its sessions first." = "此设备正在使用中。请先归还设备并关闭会话。";
+"%@ stopped right after starting. Try Android Studio." = "%@ 启动后立即退出。请尝试使用 Android Studio。";
+"Shut down the device first." = "请先关闭设备。";
+"A waiting task needs this device. Cancel the request first." = "有等待中的任务需要此设备。请先取消请求。";
+"Only devices on this Mac can be managed." = "只能管理这台 Mac 上的设备。";
+"The device limit is reached. Raise the limit in Settings first." = "已达到设备上限。请先在设置中提高上限。";
+"Use device to add, start, shut down or delete devices on this Mac." = "使用 device 可添加、启动、关闭或删除这台 Mac 上的设备。";
+"Add --yes to permanently delete the device and its data." = "如需永久删除设备及其数据，请添加 --yes。";
 
 "Shortest first. Priority after %lld min or %lld skips." = "短任务优先。等待 %lld 分钟或被后来任务超过 %lld 次后优先分配。";
 "Shortest first. Priority after %lld min or one skip." = "短任务优先。等待 %lld 分钟或被后来任务超过一次后优先分配。";

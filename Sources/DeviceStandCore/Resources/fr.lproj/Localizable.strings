@@ -77,8 +77,23 @@
 "Device ID copied" = "Identifiant copié";
 "Copy Reservation Command" = "Copier la commande de réservation";
 "Reservation command copied" = "Commande de réservation copiée";
-"Copy options for %@" = "Options de copie pour %@";
-"Copy the device ID or reservation command for %@" = "Copier l’identifiant ou la commande de réservation de %@";
+"Options for %@" = "Options pour %@";
+"Add Device" = "Ajouter un appareil";
+"Start" = "Démarrer";
+"Shut Down" = "Éteindre";
+"Delete" = "Supprimer";
+"Delete %@?" = "Supprimer %@ ?";
+"Shut down %@?" = "Éteindre %@ ?";
+"The device and all of its apps and data are permanently deleted." = "L’appareil ainsi que toutes ses apps et données seront définitivement supprimés.";
+"Running apps and tests will stop. Installed apps and data are kept." = "Les apps et tests en cours seront arrêtés. Les apps installées et les données sont conservées.";
+"This device is in use. Release it and close its sessions first." = "Cet appareil est utilisé. Restituez-le et fermez d’abord ses sessions.";
+"%@ stopped right after starting. Try Android Studio." = "%@ s’est arrêté juste après le démarrage. Essayez avec Android Studio.";
+"Shut down the device first." = "Éteignez d’abord l’appareil.";
+"A waiting task needs this device. Cancel the request first." = "Une tâche en attente a besoin de cet appareil. Annulez d’abord la demande.";
+"Only devices on this Mac can be managed." = "Seuls les appareils de ce Mac peuvent être gérés.";
+"The device limit is reached. Raise the limit in Settings first." = "La limite d’appareils est atteinte. Augmentez-la d’abord dans les réglages.";
+"Use device to add, start, shut down or delete devices on this Mac." = "Utilisez device pour ajouter, démarrer, éteindre ou supprimer des appareils sur ce Mac.";
+"Add --yes to permanently delete the device and its data." = "Ajoutez --yes pour supprimer définitivement l’appareil et ses données.";
 
 "Shortest first. Priority after %lld min or %lld skips." = "Tâches courtes d’abord. Priorité après %lld min ou %lld dépassements.";
 "Shortest first. Priority after %lld min or one skip." = "Tâches courtes d’abord. Priorité après %lld min ou un dépassement.";

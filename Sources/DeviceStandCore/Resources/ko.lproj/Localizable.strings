@@ -77,8 +77,23 @@
 "Device ID copied" = "기기 ID를 복사했습니다";
 "Copy Reservation Command" = "예약 명령 복사";
 "Reservation command copied" = "예약 명령을 복사했습니다";
-"Copy options for %@" = "%@ 복사 메뉴";
-"Copy the device ID or reservation command for %@" = "%@ 기기 ID 또는 예약 명령 복사";
+"Options for %@" = "%@ 옵션";
+"Add Device" = "기기 추가";
+"Start" = "시작";
+"Shut Down" = "종료";
+"Delete" = "삭제";
+"Delete %@?" = "%@ 기기를 삭제할까요?";
+"Shut down %@?" = "%@ 기기를 종료할까요?";
+"The device and all of its apps and data are permanently deleted." = "기기와 기기에 있는 모든 앱, 데이터가 영구 삭제됩니다.";
+"Running apps and tests will stop. Installed apps and data are kept." = "실행 중인 앱과 테스트가 중단됩니다. 설치된 앱과 데이터는 유지됩니다.";
+"This device is in use. Release it and close its sessions first." = "사용 중인 기기입니다. 먼저 반납하고 세션을 닫으세요.";
+"%@ stopped right after starting. Try Android Studio." = "%@ 기기가 시작 직후 종료됐습니다. Android Studio에서 실행해 보세요.";
+"Shut down the device first." = "먼저 기기를 종료하세요.";
+"A waiting task needs this device. Cancel the request first." = "이 기기를 기다리는 작업이 있습니다. 먼저 요청을 취소하세요.";
+"Only devices on this Mac can be managed." = "이 Mac에 있는 기기만 관리할 수 있습니다.";
+"The device limit is reached. Raise the limit in Settings first." = "기기 상한에 도달했습니다. 먼저 설정에서 상한을 늘리세요.";
+"Use device to add, start, shut down or delete devices on this Mac." = "device로 이 Mac의 기기를 추가, 시작, 종료, 삭제할 수 있습니다.";
+"Add --yes to permanently delete the device and its data." = "기기와 데이터를 영구 삭제하려면 --yes를 추가하세요.";
 
 "Shortest first. Priority after %lld min or %lld skips." = "짧은 작업 우선 (%lld분 대기 또는 %lld회 추월 시 보호)";
 "Shortest first. Priority after %lld min or one skip." = "짧은 작업 우선 (%lld분 대기 또는 1회 추월 시 보호)";
