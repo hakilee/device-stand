@@ -116,6 +116,7 @@
 "Expired" = "Expired";
 "Command ended" = "Command ended";
 "Terminal closed" = "Terminal closed";
+"Session closed" = "Session closed";
 
 "Personal use" = "Personal use";
 "Reserve a Device" = "Reserve a Device";
@@ -189,6 +190,11 @@
 "Reservation not found. It was released, expired or the key is incorrect." = "Reservation not found. It was released, expired or the key is incorrect.";
 "Only timed reservations can be extended, by 1–86400 seconds." = "Only timed reservations can be extended, by 1–86400 seconds.";
 "reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down." = "reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down.";
+"Plugins are optional JSON files that release a device after its host session closes." = "Plugins are optional JSON files that release a device after its host session closes.";
+"No plugins installed." = "No plugins installed.";
+"Couldn’t read plugin %@." = "Couldn’t read plugin %@.";
+"Remove plugin %@ first." = "Remove plugin %@ first.";
+"Plugin not found: %@" = "Plugin not found: %@";
 "No idle devices." = "No idle devices.";
 "Idle since %@" = "Idle since %@";
 "Shut down" = "Shut down";

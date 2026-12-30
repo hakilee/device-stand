@@ -116,6 +116,7 @@
 "Expired" = "已到期";
 "Command ended" = "命令已结束";
 "Terminal closed" = "终端已关闭";
+"Session closed" = "会话已关闭";
 
 "Personal use" = "个人使用";
 "Reserve a Device" = "预约设备";
@@ -189,6 +190,11 @@
 "Reservation not found. It was released, expired or the key is incorrect." = "找不到预约。可能已归还、已到期或密钥不正确。";
 "Only timed reservations can be extended, by 1–86400 seconds." = "只能延长限时预约，延长时间为 1 至 86400 秒。";
 "reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down." = "reclaim 列出上次预约结束后没有预约或会话的运行中设备。添加 --apply 可将其关机。";
+"Plugins are optional JSON files that release a device after its host session closes." = "插件是可选的 JSON 文件，会在主机会话关闭后归还设备。";
+"No plugins installed." = "未安装插件。";
+"Couldn’t read plugin %@." = "无法读取插件 %@。";
+"Remove plugin %@ first." = "请先移除插件 %@。";
+"Plugin not found: %@" = "未找到插件：%@";
 "No idle devices." = "没有空闲设备。";
 "Idle since %@" = "自 %@ 起空闲";
 "Shut down" = "已关闭";

@@ -116,6 +116,7 @@
 "Expired" = "期限切れ";
 "Command ended" = "コマンド終了";
 "Terminal closed" = "ターミナル終了";
+"Session closed" = "セッション終了";
 
 "Personal use" = "個人利用";
 "Reserve a Device" = "デバイスを予約";
@@ -189,6 +190,11 @@
 "Reservation not found. It was released, expired or the key is incorrect." = "予約が見つかりません。解放済み、期限切れ、またはキーが正しくありません。";
 "Only timed reservations can be extended, by 1–86400 seconds." = "時間指定の予約のみ、1〜86400秒延長できます。";
 "reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down." = "reclaim は、最後の予約が終わってから予約もセッションもない起動中のデバイスを表示します。--apply を付けると停止します。";
+"Plugins are optional JSON files that release a device after its host session closes." = "プラグインは、ホストのセッションが閉じた後にデバイスを解放する任意の JSON ファイルです。";
+"No plugins installed." = "インストール済みのプラグインはありません。";
+"Couldn’t read plugin %@." = "プラグイン %@ を読み込めません。";
+"Remove plugin %@ first." = "先にプラグイン %@ を削除してください。";
+"Plugin not found: %@" = "プラグインが見つかりません: %@";
 "No idle devices." = "アイドル状態のデバイスはありません。";
 "Idle since %@" = "%@ からアイドル";
 "Shut down" = "停止済み";

@@ -1,0 +1,6 @@
+{
+  "id": "t3",
+  "name": "T3 Code",
+  "requester": "t3",
+  "releaseAfterSessionCloseSeconds": 180
+}

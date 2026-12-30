@@ -12,7 +12,21 @@ open "$HOME/Applications/DeviceStand.app"
 
 After release or command exit, an unchanged app left open does not delay the next reservation. New activity, tests, debugging and host locks still block assignment. Reservations that expire or end because the borrower exited do not get this exception.
 
-If you forget to release a device, closing the terminal that ran `acquire` returns it. When Claude Code or Codex runs in a terminal, exiting the agent is enough. Pressing Ctrl+C at a shell prompt does not close the terminal, so use `devicestand run` to return a device when a command stops. T3 Code replaces agent processes during a thread, so its reservations, like those made without an interactive terminal, last until `release` or expiry.
+If you forget to release a device, closing the terminal that ran `acquire` returns it. When Claude Code or Codex runs in a terminal, exiting the agent is enough. Pressing Ctrl+C at a shell prompt does not close the terminal, so use `devicestand run` to return a device when a command stops. T3 Code replaces agent processes during a thread, so its reservations, like those made without an interactive terminal, last until `release` or expiry, unless you add the T3 Code plugin.
+
+### Plugins
+
+Plugins are optional and off until you add them. For T3 Code:
+
+```sh
+~/.local/bin/devicestand plugin add Plugins/t3.json
+~/.local/bin/devicestand plugin list
+~/.local/bin/devicestand plugin remove t3
+```
+
+With this plugin, a T3 Code reservation returns about 3 minutes after its device session closes. The countdown starts only after DeviceStand has seen an open session, and reopening the device cancels it. `renew` also cancels it until the device is opened again. A session left open is never ended, so its reservation still lasts until expiry. Keep DeviceStand running so that closed sessions are noticed promptly.
+
+A plugin is a JSON file with an `id`, `name`, `requester` (`t3`, `codex`, `claude` or `cli`) and `releaseAfterSessionCloseSeconds` (30–3600). It cannot run code, and it applies only to reservations made by its requester. Sessions are recognized from agent-device claim files. DeviceStand honors those locks with or without plugins.
 
 Running devices keep their memory after a reservation ends. `devicestand reclaim` lists devices with no reservation, waiting request or host session for 60 minutes. Add `--apply` to shut them down. Devices that DeviceStand never reserved are not listed.
 
