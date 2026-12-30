@@ -115,6 +115,7 @@
 "Released" = "반납";
 "Expired" = "시간 만료";
 "Command ended" = "명령 종료";
+"Terminal closed" = "터미널 종료";
 
 "Personal use" = "직접 사용";
 "Reserve a Device" = "기기 예약";
@@ -149,6 +150,7 @@
 "Default limits: iOS %lld, Android %lld. Set 0 to pause new assignments." = "기본 상한은 iOS %lld대, Android %lld대입니다. 0으로 설정하면 신규 배정을 중지합니다.";
 "Running tasks are never interrupted." = "실행 중인 작업은 중단하지 않습니다.";
 "For multiple steps, use acquire, open and close your host session, then use release." = "여러 단계로 작업할 때는 acquire로 예약하고 호스트 세션을 열어 작업한 뒤, 세션을 닫고 release로 반납하세요.";
+"If the borrowing terminal, or Claude Code or Codex running in it, exits, acquire releases the device automatically. In T3 Code, unreleased devices return when the reservation expires." = "acquire로 빌린 터미널이나 그 안에서 실행한 Claude Code, Codex가 종료되면 자동 반납합니다. T3 Code에서는 반납하지 않은 기기가 예약 만료 시 반납됩니다.";
 "For one command, run releases the device automatically. Press Ctrl+C to stop waiting." = "단일 명령은 run으로 실행하면 종료 시 자동 반납합니다. 대기는 Ctrl+C로 취소합니다.";
 "New devices are created within the limit. Only new iOS simulators boot once for registration." = "기기는 상한 안에서 생성합니다. 새 iOS 시뮬레이터만 등록을 위해 한 번 부팅합니다.";
 "Registered / limit" = "등록 / 상한";

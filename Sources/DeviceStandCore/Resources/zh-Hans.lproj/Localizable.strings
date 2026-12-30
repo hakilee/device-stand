@@ -115,6 +115,7 @@
 "Released" = "已归还";
 "Expired" = "已到期";
 "Command ended" = "命令已结束";
+"Terminal closed" = "终端已关闭";
 
 "Personal use" = "个人使用";
 "Reserve a Device" = "预约设备";
@@ -149,6 +150,7 @@
 "Default limits: iOS %lld, Android %lld. Set 0 to pause new assignments." = "默认上限：iOS %lld 台，Android %lld 台。设为 0 可暂停分配。";
 "Running tasks are never interrupted." = "不会中断正在运行的任务。";
 "For multiple steps, use acquire, open and close your host session, then use release." = "多步骤操作请先执行 acquire，打开主机会话。操作完成后关闭会话，再执行 release。";
+"If the borrowing terminal, or Claude Code or Codex running in it, exits, acquire releases the device automatically. In T3 Code, unreleased devices return when the reservation expires." = "借用设备的终端，或其中运行的 Claude Code 或 Codex 退出后，acquire 会自动归还设备。在 T3 Code 中，未归还的设备会在预约到期时归还。";
 "For one command, run releases the device automatically. Press Ctrl+C to stop waiting." = "单条命令请用 run，结束后会自动归还。按 Ctrl+C 取消等待。";
 "New devices are created within the limit. Only new iOS simulators boot once for registration." = "新建设备不会超过上限。仅新建的 iOS 模拟器会启动一次以完成注册。";
 "Registered / limit" = "已注册 / 上限";

@@ -31,6 +31,7 @@ private let usage = """
   \(lang("Running tasks are never interrupted."))
 
   \(lang("For multiple steps, use acquire, open and close your host session, then use release."))
+  \(lang("If the borrowing terminal, or Claude Code or Codex running in it, exits, acquire releases the device automatically. In T3 Code, unreleased devices return when the reservation expires."))
   \(lang("For one command, run releases the device automatically. Press Ctrl+C to stop waiting."))
   \(lang("reclaim lists running devices with no reservation or session since their last reservation ended. Add --apply to shut them down."))
   \(lang("New devices are created within the limit. Only new iOS simulators boot once for registration."))
