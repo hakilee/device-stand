@@ -420,6 +420,32 @@ struct QueueTests {
     #expect(scan.devices[0].blocker == nil)
   }
 
+  @Test func borrowerExitEndsAnAcquiredLeaseWithoutTheReleaseException() throws {
+    let terminal = Process()
+    terminal.executableURL = URL(fileURLWithPath: "/bin/cat")
+    let pipe = Pipe()
+    terminal.standardInput = pipe
+    try terminal.run()
+    defer { if terminal.isRunning { terminal.terminate() } }
+    var board = Board()
+    board.inventory.devices = [phone]
+    var request = ticket("borrower", duration: 600)
+    request.client = try Client.lookup(getpid())
+    request.borrower = try #require(try Client.lookup(terminal.processIdentifier))
+    board.requests = [request]
+    board.admit(caller: request.id, now: now)
+    try board.prune(now: now.addingTimeInterval(40))
+    #expect(board.holder(of: phone)?.id == request.id)
+    try pipe.fileHandleForWriting.close()
+    terminal.waitUntilExit()
+    let end = now.addingTimeInterval(41)
+    try board.prune(now: end)
+    #expect(board.requests.isEmpty)
+    #expect(board.pendingHistory?.map(\.reason) == [.borrowerExited])
+    #expect(board.pendingHistory?.first?.endedAt == end)
+    #expect(board.inventory.returnedKeys?.contains(phone.key) != true)
+  }
+
   @Test func historyOnlyIncludesAssignedWorkAndPaginatesAfterFiltering() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)

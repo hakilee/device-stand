@@ -115,6 +115,7 @@
 "Released" = "Freigegeben";
 "Expired" = "Abgelaufen";
 "Command ended" = "Befehl beendet";
+"Terminal closed" = "Terminal beendet";
 
 "Personal use" = "Eigene Nutzung";
 "Reserve a Device" = "Gerät reservieren";
@@ -149,6 +150,7 @@
 "Default limits: iOS %lld, Android %lld. Set 0 to pause new assignments." = "Standardlimits: iOS %lld, Android %lld. 0 pausiert neue Zuweisungen.";
 "Running tasks are never interrupted." = "Laufende Aufträge werden nicht unterbrochen.";
 "For multiple steps, use acquire, open and close your host session, then use release." = "Bei mehreren Schritten: acquire verwenden, Sitzung auf dem Host öffnen und schließen, dann release ausführen.";
+"If the borrowing terminal, or Claude Code or Codex running in it, exits, acquire releases the device automatically. In T3 Code, unreleased devices return when the reservation expires." = "Wird das ausleihende Terminal oder das darin laufende Claude Code oder Codex beendet, gibt acquire das Gerät automatisch frei. In T3 Code werden nicht freigegebene Geräte mit Ablauf der Reservierung frei.";
 "For one command, run releases the device automatically. Press Ctrl+C to stop waiting." = "Bei einem einzelnen Befehl gibt run das Gerät automatisch frei. Mit Ctrl+C das Warten abbrechen.";
 "New devices are created within the limit. Only new iOS simulators boot once for registration." = "Neue Geräte entstehen nur im Rahmen des Limits. Nur neue iOS-Simulatoren starten einmal zur Registrierung.";
 "Registered / limit" = "Registriert / Limit";

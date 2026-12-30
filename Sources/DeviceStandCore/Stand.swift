@@ -205,7 +205,10 @@ package enum Stand {
 
   package static func status(refresh: Bool = false, serveApp: Bool = false) throws -> Board {
     var snapshot = try transaction(refresh ? .force : .poll, serveApp: serveApp) { _, _ in }.board
-    for index in snapshot.requests.indices { snapshot.requests[index].client = nil }
+    for index in snapshot.requests.indices {
+      snapshot.requests[index].client = nil
+      snapshot.requests[index].borrower = nil
+    }
     return snapshot
   }
 
@@ -247,6 +250,7 @@ package enum Stand {
         throw StandError(AppLanguage.current("Couldn’t identify the requesting process."))
       }
       let id = Request.digest(order.token)
+      let detected = RequestApp.detect(in: ProcessInfo.processInfo.environment)
       board.requests.append(
         Request(
           id: id,
@@ -258,8 +262,9 @@ package enum Stand {
           deadline: now.addingTimeInterval(Double(order.wait)),
           duration: order.duration,
           client: client,
+          borrower: order.source == .acquire ? try Client.borrower(for: detected) : nil,
           requestApp: order.source == .app
-            ? nil : order.requester ?? .detect(in: ProcessInfo.processInfo.environment)
+            ? nil : order.requester ?? detected
         )
       )
       if immediate || board.settings.policy == .fifo {

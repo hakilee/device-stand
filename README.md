@@ -10,7 +10,9 @@ open "$HOME/Applications/DeviceStand.app"
 ~/.local/bin/devicestand --help
 ```
 
-After release or command exit, an unchanged app left open does not delay the next reservation. New activity, tests, debugging and host locks still block assignment. Expired reservations do not get this exception.
+After release or command exit, an unchanged app left open does not delay the next reservation. New activity, tests, debugging and host locks still block assignment. Reservations that expire or end because the borrower exited do not get this exception.
+
+If you forget to release a device, closing the terminal that ran `acquire` returns it. When Claude Code or Codex runs in a terminal, exiting the agent is enough. Pressing Ctrl+C at a shell prompt does not close the terminal, so use `devicestand run` to return a device when a command stops. T3 Code replaces agent processes during a thread, so its reservations, like those made without an interactive terminal, last until `release` or expiry.
 
 Running devices keep their memory after a reservation ends. `devicestand reclaim` lists devices with no reservation, waiting request or host session for 60 minutes. Add `--apply` to shut them down. Devices that DeviceStand never reserved are not listed.
 

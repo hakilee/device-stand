@@ -148,6 +148,33 @@ struct Client: Codable, Equatable, Sendable {
   let started: Int64
 
   static func lookup(_ pid: pid_t) throws -> Client? {
+    guard let info = try process(pid) else { return nil }
+    let date = info.kp_proc.p_starttime
+    return Client(pid: pid, started: Int64(date.tv_sec) * 1_000_000 + Int64(date.tv_usec))
+  }
+
+  static func borrower(for app: RequestApp) throws -> Client? {
+    let name: String
+    switch app {
+    case .claude: name = "claude"
+    case .codex: name = "codex"
+    case .t3, .deviceStand: return nil
+    case .cli:
+      let session = getsid(0)
+      guard session > 0, session != getpgrp(), try process(session)?.hasTerminal == true else {
+        return nil
+      }
+      return try lookup(session)
+    }
+    var pid = getppid()
+    while pid > 1, let info = try process(pid) {
+      if info.hasTerminal, info.name == name { return try lookup(pid) }
+      pid = info.kp_eproc.e_ppid
+    }
+    return nil
+  }
+
+  private static func process(_ pid: pid_t) throws -> kinfo_proc? {
     var mib = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
     var info = kinfo_proc()
     var size = MemoryLayout<kinfo_proc>.stride
@@ -156,8 +183,15 @@ struct Client: Codable, Equatable, Sendable {
       throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
     guard size > 0, info.kp_proc.p_stat != SZOMB else { return nil }
-    let date = info.kp_proc.p_starttime
-    return Client(pid: pid, started: Int64(date.tv_sec) * 1_000_000 + Int64(date.tv_usec))
+    return info
+  }
+}
+
+extension kinfo_proc {
+  fileprivate var hasTerminal: Bool { kp_eproc.e_tdev != -1 }
+
+  fileprivate var name: String {
+    withUnsafeBytes(of: kp_proc.p_comm) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
   }
 }
 
@@ -183,6 +217,7 @@ package struct Request: Codable, Identifiable, Equatable, Sendable {
   package let duration: Int
   package var reservation: Reservation?
   var client: Client?
+  var borrower: Client?
   package var bypasses: Int?
   var requestApp: RequestApp?
 
@@ -301,15 +336,20 @@ package struct Board: Codable, Equatable, Sendable {
     }
   }
 
-  private mutating func finish(at index: Int, now: Date) {
+  private mutating func finish(at index: Int, now: Date, processExited: Bool = false) {
     let request = requests.remove(at: index)
     inventory.needsRefresh = true
     guard let lease = request.reservation else { return }
     if pendingHistory == nil { pendingHistory = [] }
-    let entry = CompletedReservation(request: request, lease: lease, now: now)
+    let entry = CompletedReservation(
+      request: request,
+      lease: lease,
+      now: now,
+      processExited: processExited
+    )
     pendingHistory?.append(entry)
     let key = lease.device.key
-    if entry.reason == .expired {
+    if [.expired, .borrowerExited].contains(entry.reason) {
       inventory.returnedKeys?.remove(key)
       for index in inventory.devices.indices where inventory.devices[index].key == key {
         inventory.devices[index].releasedApp = nil
@@ -331,7 +371,7 @@ package struct Board: Codable, Equatable, Sendable {
       } else if let client = request.client,
         try Client.lookup(client.pid)?.started != client.started
       {
-        finish(at: index, now: now)
+        finish(at: index, now: now, processExited: true)
       }
     }
   }
@@ -380,7 +420,7 @@ package struct Board: Codable, Equatable, Sendable {
         since: now,
         expiresAt: request.source == .run ? nil : now.addingTimeInterval(Double(request.duration))
       )
-      if request.source != .run { requests[index].client = nil }
+      if request.source != .run { requests[index].client = request.borrower }
       if settings.policy == .balanced {
         var rerank = false
         for other in order where other < index && requests[other].matches(device) {

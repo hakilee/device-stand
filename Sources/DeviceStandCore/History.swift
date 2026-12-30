@@ -3,7 +3,7 @@ import SQLite3
 
 package struct CompletedReservation: Codable, Identifiable, Equatable, Sendable {
   package enum Reason: String, Codable, Sendable {
-    case returned, expired, commandEnded
+    case returned, expired, commandEnded, borrowerExited
   }
 
   package let id: UUID
@@ -17,7 +17,7 @@ package struct CompletedReservation: Codable, Identifiable, Equatable, Sendable 
 
   var deviceKey: String { platform.rawValue + "/" + deviceName }
 
-  init(request: Request, lease: Reservation, now: Date) {
+  init(request: Request, lease: Reservation, now: Date, processExited: Bool) {
     id = UUID()
     owner = request.owner
     requester = request.requester
@@ -29,7 +29,11 @@ package struct CompletedReservation: Codable, Identifiable, Equatable, Sendable 
       reason = .expired
     } else {
       endedAt = max(now, lease.since)
-      reason = request.source == .run ? .commandEnded : .returned
+      if request.source == .run {
+        reason = .commandEnded
+      } else {
+        reason = processExited ? .borrowerExited : .returned
+      }
     }
   }
 }

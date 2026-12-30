@@ -115,6 +115,7 @@
 "Released" = "Released";
 "Expired" = "Expired";
 "Command ended" = "Command ended";
+"Terminal closed" = "Terminal closed";
 
 "Personal use" = "Personal use";
 "Reserve a Device" = "Reserve a Device";
@@ -149,6 +150,7 @@
 "Default limits: iOS %lld, Android %lld. Set 0 to pause new assignments." = "Default limits: iOS %lld, Android %lld. Set 0 to pause new assignments.";
 "Running tasks are never interrupted." = "Running tasks are never interrupted.";
 "For multiple steps, use acquire, open and close your host session, then use release." = "For multiple steps, use acquire, open and close your host session, then use release.";
+"If the borrowing terminal, or Claude Code or Codex running in it, exits, acquire releases the device automatically. In T3 Code, unreleased devices return when the reservation expires." = "If the borrowing terminal, or Claude Code or Codex running in it, exits, acquire releases the device automatically. In T3 Code, unreleased devices return when the reservation expires.";
 "For one command, run releases the device automatically. Press Ctrl+C to stop waiting." = "For one command, run releases the device automatically. Press Ctrl+C to stop waiting.";
 "New devices are created within the limit. Only new iOS simulators boot once for registration." = "New devices are created within the limit. Only new iOS simulators boot once for registration.";
 "Registered / limit" = "Registered / limit";
