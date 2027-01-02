@@ -29,7 +29,7 @@ struct DeviceRow: View {
     }
     if device.blocker != nil {
       return StandBadge(
-        text: device.externalOwner == nil ? lang("Preparing") : lang("In use elsewhere"),
+        text: device.externalOwner == nil ? lang("Preparing") : lang("External lock"),
         color: StandDesign.busy
       )
     }

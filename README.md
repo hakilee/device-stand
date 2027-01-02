@@ -47,7 +47,17 @@ In **Settings → General → Idle timeout**, choose 1–1440 minutes (default 2
 
 DeviceStand observes simulator app process changes, debugging and test runners on iOS, and resumed activities, user activity timestamps and instrumentation on Android. A CPU spike is only a weak signal. Sleep or a gap over a minute restarts observation. Keep DeviceStand running for continuous monitoring. Use a reservation for unattended work: not every interaction is visible, especially on iOS.
 
-Existing agent-device claim filenames are honored when present, without running the CLI or reading session contents. Stale locks must be cleared by their owner.
+Existing agent-device claims are honored when present. The app and CLI show **External lock** for a claimed device, and the idle timer does not override a claim.
+
+DeviceStand releases a claim automatically when no session uses it. On each refresh, it asks the agent-device daemon that owns a claim older than about a minute to exit. The daemon refuses while it has any session, running request or lease, so an open session keeps its device, even if it looks idle. When the owner has exited, DeviceStand runs `agent-device device release --stale`, which verifies that before it clears the claim. This works for local and SSH pools, and agent-device starts a new daemon at the next command. DeviceStand reads the claim and the daemon's local connection details for this, and sends them nowhere else.
+
+A claim stays locked in these cases:
+
+- The owning daemon still has a session on another device. The claim is released after that session closes.
+- The daemon predates the `quiesce` capability.
+- The owner has already exited, and the host has neither `agent-device` on its `PATH` nor a copy installed by T3 Code that `node` can run.
+
+To investigate a lock that stays, run `agent-device device status` on the device host. List the owner's sessions with `agent-device session list --state-dir <owner-state-dir>`, and close the ones you no longer need.
 
 ## DeviceStand · shared local simulators
 

@@ -68,7 +68,7 @@
 "Unknown" = "Нет данных";
 "In Use" = "В работе";
 "Preparing" = "Подготовка";
-"In use elsewhere" = "Занято извне";
+"External lock" = "Внешняя блокировка";
 "At limit" = "Лимит достигнут";
 "Available" = "Свободно";
 "Running" = "Работает";
