@@ -68,7 +68,7 @@
 "Unknown" = "확인 불가";
 "In Use" = "사용 중";
 "Preparing" = "준비 중";
-"In use elsewhere" = "외부 사용 중";
+"External lock" = "외부 잠금";
 "At limit" = "상한 도달";
 "Available" = "사용 가능";
 "Running" = "실행 중";

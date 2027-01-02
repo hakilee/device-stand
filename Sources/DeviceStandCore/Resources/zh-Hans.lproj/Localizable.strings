@@ -68,7 +68,7 @@
 "Unknown" = "未知";
 "In Use" = "使用中";
 "Preparing" = "准备中";
-"In use elsewhere" = "外部占用中";
+"External lock" = "外部锁定";
 "At limit" = "已达上限";
 "Available" = "可用";
 "Running" = "运行中";

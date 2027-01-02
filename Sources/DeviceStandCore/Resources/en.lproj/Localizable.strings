@@ -68,7 +68,7 @@
 "Unknown" = "Unknown";
 "In Use" = "In Use";
 "Preparing" = "Preparing";
-"In use elsewhere" = "In use elsewhere";
+"External lock" = "External lock";
 "At limit" = "At limit";
 "Available" = "Available";
 "Running" = "Running";

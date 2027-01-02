@@ -241,7 +241,7 @@ private func run(_ arguments: ArraySlice<String>) throws {
           } else if device.blocker == "unknown" {
             lang("Unknown")
           } else if device.externalOwner != nil {
-            lang("In use elsewhere")
+            lang("External lock")
           } else if device.blocker != nil {
             lang("Preparing")
           } else {

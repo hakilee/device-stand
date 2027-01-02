@@ -68,7 +68,7 @@
 "Unknown" = "Indisponível";
 "In Use" = "Em uso";
 "Preparing" = "Preparando";
-"In use elsewhere" = "Em uso externo";
+"External lock" = "Bloqueio externo";
 "At limit" = "No limite";
 "Available" = "Disponível";
 "Running" = "Em execução";

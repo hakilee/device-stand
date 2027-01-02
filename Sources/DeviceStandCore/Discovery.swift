@@ -261,6 +261,12 @@ struct Discovery {
     }
   }
 
+  private func releaseUnusedClaims() {
+    _ =
+      try? remote == nil
+      ? output("/bin/sh", UnusedClaims.arguments) : remoteOutput("/bin/sh", UnusedClaims.arguments)
+  }
+
   private func avdManager() throws -> String {
     let tools = sdk + "/cmdline-tools"
     let versions = (try? files.contentsOfDirectory(atPath: tools)) ?? []
@@ -440,6 +446,7 @@ struct Discovery {
         AppLanguage.current("Couldn’t check Android: \(error.localizedDescription)")
       )
     }
+    releaseUnusedClaims()
     do { try ownership(&result) } catch {
       result.failedPlatforms = Platform.allCases
       result.warnings.append(
